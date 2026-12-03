@@ -57,7 +57,10 @@ class ProductForm(FlaskForm):
     name = StringField("Название", validators=[DataRequired(message="Поле обязательно для заполнения."), Length(max=255, message="Не более 255 символов.")])
     sku = StringField("Артикул (SKU)", validators=[Length(max=255, message="Не более 255 символов.")])
     barcode = StringField("Штрихкод", validators=[Length(max=32, message="Не более 32 символов.")])
-    selling_price = DecimalField("Цена продажи, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2)
+    # Цены продажи по маркетплейсам; пустое значение допускается, сервис превращает в 0.
+    price_ozon = DecimalField("Цена на Озон, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
+    price_yandex = DecimalField("Цена на Яндекс, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
+    price_wb = DecimalField("Цена на ВБ, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     weight = FloatField("Вес, кг", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     length = FloatField("Длина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     width = FloatField("Ширина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])

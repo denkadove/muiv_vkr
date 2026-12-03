@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.modules.catalog.commission import calculate_fbs_commissions
+from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
 from app.modules.catalog.values import as_decimal
 
@@ -51,30 +52,110 @@ class ProductMarketplace(db.Model):
     product = db.relationship("Product", back_populates="marketplace_links")
     marketplace = db.relationship("Marketplace", back_populates="product_links")
 
-    def _fbs_commission(self, index: int):
-        """Итоговая комиссия FBS в рублях; цена товара переводится из USD."""
+    def price_for_marketplace(self) -> Decimal | None:
+        """Цена продажи товара в USD для магазина связи.
+
+        Особенности: тип «Озон» — `price_ozon`, «Яндекс» — `price_yandex`,
+        «ВБ»/«WB» — `price_wb`; без товара, магазина или известного типа — None.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: цена в USD или None.
+
+        Исключения:
+            нет.
+        """
+        if self.product is None or self.marketplace is None:
+            return None
+        marketplace_type = self.marketplace.marketplace_type
+        if marketplace_type == OZON_MARKETPLACE_TYPE:
+            return as_decimal(self.product.price_ozon)
+        if marketplace_type == "Яндекс":
+            return as_decimal(self.product.price_yandex)
+        if marketplace_type in ("ВБ", "WB"):
+            return as_decimal(self.product.price_wb)
+        return None
+
+    def _fbs_commission(self, index: int) -> Decimal | None:
+        """Итоговая комиссия FBS в рублях; цена товара переводится из USD.
+
+        Особенности: считается только для магазинов типа «Озон»; цена — своя
+        для магазина; без магазина или данных комиссии возвращается None;
+        `index=0` — минимум, `index=1` — максимум.
+
+        Аргументы:
+            index: int — 0 минимум, 1 максимум.
+
+        Возвращает:
+            Decimal | None: комиссия FBS в рублях или None.
+
+        Исключения:
+            нет.
+        """
+        if self.marketplace is None or self.marketplace.marketplace_type != OZON_MARKETPLACE_TYPE:
+            # TODO: расчёт комиссии по магазину
+            return None
         rate = get_exchange_rate()
-        price = self.product.selling_price if self.product else None
+        price = self.price_for_marketplace()
         rub_price = usd_to_rub(price, rate)
         return calculate_fbs_commissions(
             self.ozon_data, rub_price, self.commission_fbs
         )[index]
 
     @property
-    def fbs_commission_min(self):
-        """Минимальная итоговая комиссия FBS, ₽."""
+    def fbs_commission_min(self) -> Decimal | None:
+        """Минимальная итоговая комиссия FBS, ₽; None, если не посчитать.
+
+        Особенности: только для магазинов типа «Озон»; `_fbs_commission(0)`.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: минимальная комиссия FBS в рублях или None.
+
+        Исключения:
+            нет.
+        """
         return self._fbs_commission(0)
 
     @property
-    def fbs_commission_max(self):
-        """Максимальная итоговая комиссия FBS, ₽."""
+    def fbs_commission_max(self) -> Decimal | None:
+        """Максимальная итоговая комиссия FBS, ₽; None, если не посчитать.
+
+        Особенности: только для магазинов типа «Озон»; `_fbs_commission(1)`.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: максимальная комиссия FBS в рублях или None.
+
+        Исключения:
+            нет.
+        """
         return self._fbs_commission(1)
 
     @property
-    def markup_min_usd(self):
-        """Минимальная наценка в $ (при максимальной комиссии)."""
+    def markup_min_usd(self) -> Decimal | None:
+        """Минимальная наценка в $ (при максимальной комиссии).
+
+        Особенности: цена продажи — своя для магазина; комиссия в $ через
+        `rub_to_usd`; `None -> None`, округление 0.01.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: минимальная наценка в USD или None.
+
+        Исключения:
+            нет.
+        """
         rate = get_exchange_rate()
-        selling = as_decimal(self.product.selling_price) if self.product else None
+        selling = self.price_for_marketplace()
         cost = as_decimal(self.product.cost_price) if self.product else None
         commission_max = rub_to_usd(self.fbs_commission_max, rate)
         if selling is None or cost is None or commission_max is None:
@@ -82,10 +163,23 @@ class ProductMarketplace(db.Model):
         return (selling - cost - commission_max).quantize(Decimal("0.01"))
 
     @property
-    def markup_max_usd(self):
-        """Максимальная наценка в $ (при минимальной комиссии)."""
+    def markup_max_usd(self) -> Decimal | None:
+        """Максимальная наценка в $ (при минимальной комиссии).
+
+        Особенности: цена продажи — своя для магазина; комиссия в $ через
+        `rub_to_usd`; `None -> None`, округление 0.01.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: максимальная наценка в USD или None.
+
+        Исключения:
+            нет.
+        """
         rate = get_exchange_rate()
-        selling = as_decimal(self.product.selling_price) if self.product else None
+        selling = self.price_for_marketplace()
         cost = as_decimal(self.product.cost_price) if self.product else None
         commission_min = rub_to_usd(self.fbs_commission_min, rate)
         if selling is None or cost is None or commission_min is None:
@@ -93,8 +187,21 @@ class ProductMarketplace(db.Model):
         return (selling - cost - commission_min).quantize(Decimal("0.01"))
 
     @property
-    def markup_min_percent(self):
-        """Минимальная наценка в % от цены входа."""
+    def markup_min_percent(self) -> Decimal | None:
+        """Минимальная наценка в % от цены входа.
+
+        Особенности: `value/cost*100`; `None -> None`, `cost==0 -> None`,
+        округление 0.01.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: минимальная наценка в процентах или None.
+
+        Исключения:
+            нет.
+        """
         cost = as_decimal(self.product.cost_price) if self.product else None
         value = self.markup_min_usd
         if cost is None or cost == 0 or value is None:
@@ -102,13 +209,28 @@ class ProductMarketplace(db.Model):
         return (value / cost * 100).quantize(Decimal("0.01"))
 
     @property
-    def markup_max_percent(self):
-        """Максимальная наценка в % от цены входа."""
+    def markup_max_percent(self) -> Decimal | None:
+        """Максимальная наценка в % от цены входа.
+
+        Особенности: `value/cost*100`; `None -> None`, `cost==0 -> None`,
+        округление 0.01.
+
+        Аргументы:
+            нет.
+
+        Возвращает:
+            Decimal | None: максимальная наценка в процентах или None.
+
+        Исключения:
+            нет.
+        """
         cost = as_decimal(self.product.cost_price) if self.product else None
         value = self.markup_max_usd
         if cost is None or cost == 0 or value is None:
             return None
         return (value / cost * 100).quantize(Decimal("0.01"))
+
+
 product_primitives = db.Table(
     "product_primitives",
     db.Column("product_id", db.Integer, db.ForeignKey("products.id"), primary_key=True),
@@ -126,7 +248,12 @@ class Product(db.Model):
     sku = db.Column(db.String(255), unique=True, nullable=True)
     name = db.Column(db.String(255), nullable=False)
     barcode = db.Column(db.BigInteger, nullable=True)
-    selling_price = db.Column(db.Numeric(10, 2), nullable=True)
+    # Цены продажи в USD по маркетплейсам; 0 по умолчанию, значение обязательно.
+    price_ozon = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
+    price_yandex = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
+    price_wb = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
+    # Совместимый alias на price_ozon для нетронутого отчёта, /products, формы и сидинга.
+    selling_price = db.synonym("price_ozon")
     weight = db.Column(db.Float, nullable=True)
     length = db.Column(db.Float, nullable=True)
     width = db.Column(db.Float, nullable=True)

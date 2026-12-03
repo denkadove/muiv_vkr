@@ -1,6 +1,6 @@
 {% extends "structure/admin_base.html" %}
 {% block title %}Товары — {{ config.APP_NAME }}{% endblock %}
-{% from "structure/money.html" import price_pair, commission_pair with context %}
+{% from "structure/money.html" import price_pair, commission_pair, commission_rub_pair with context %}
 {% block admin_content %}
     <div class="page-header">
         <h2>Товары</h2>
@@ -80,20 +80,18 @@
             <table class="data-table">
                 <thead>
                     <tr>
+                        {% if tab != 'prices' %}
                         <th>ID</th>
-                        <th>SKU</th>
+                        {% endif %}
+                        <th class="col-sku">SKU</th>
                         {% if tab == 'prices' %}
-                        <th>Название</th>
-                        <th>Вход, $ / ₽</th>
-                        <th>Продажа, $ / ₽</th>
-                        <th>Комиссия FBS (мин), $ / ₽</th>
-                        <th>Комиссия FBS (макс), $ / ₽</th>
-                        <th>MIN наценка, $</th>
-                        <th>MAX наценка, $</th>
-                        <th>MIN наценка, %</th>
-                        <th>MAX наценка, %</th>
+                        <th class="col-name">Название</th>
+                        <th>Вход, $</th>
+                        <th>Продажа, $/₽</th>
+                        <th>Комиссия (мин/макс), ₽</th>
+                        <th>MIN-MAX наценка, %</th>
                         {% elif tab == 'stock' %}
-                        <th>Название</th>
+                        <th class="col-name">Название</th>
                         <th>СПБ ТП</th>
                         <th>МСК</th>
                         <th>СПБ ОША</th>
@@ -102,7 +100,7 @@
                         <th>FBS Ozon</th>
                         {% else %}
                         <th>Штрихкод</th>
-                        <th>Название</th>
+                        <th class="col-name">Название</th>
                         {% for m in marketplaces %}
                         <th>{{ m.short_name or m.name }}</th>
                         {% endfor %}
@@ -122,35 +120,60 @@
                         {% endif %}
                     {% endfor %}
                     <tr>
+                        {% if tab != 'prices' %}
                         <td>{{ product.id }}</td>
-                        <td>{{ product.sku or '—' }}</td>
-                        {% if tab == 'prices' %}
-                        <td>{{ product.name }}</td>
-                        <td>{{ price_pair(product.cost_price, exchange_rate) }}</td>
-                        <td>{{ price_pair(product.selling_price, exchange_rate) }}</td>
-                        {% if ns.ozon %}
-                        <td class="ozon-commission">
-                            {% if ns.ozon.ozon_error %}<div class="error">{{ ns.ozon.ozon_error }}</div>{% endif %}
-                            <div>{{ commission_pair(ns.ozon.fbs_commission_min, exchange_rate) }}</div>
-                        </td>
-                        <td class="ozon-commission">
-                            {% if ns.ozon.ozon_error %}<div class="error">{{ ns.ozon.ozon_error }}</div>{% endif %}
-                            <div>{{ commission_pair(ns.ozon.fbs_commission_max, exchange_rate) }}</div>
-                        </td>
-                        <td>{% if ns.ozon.markup_min_usd is none %}—{% else %}{{ '%.2f'|format(ns.ozon.markup_min_usd) }} ${% endif %}</td>
-                        <td>{% if ns.ozon.markup_max_usd is none %}—{% else %}{{ '%.2f'|format(ns.ozon.markup_max_usd) }} ${% endif %}</td>
-                        <td>{% if ns.ozon.markup_min_percent is none %}—{% else %}{{ '%.2f'|format(ns.ozon.markup_min_percent) }} %{% endif %}</td>
-                        <td>{% if ns.ozon.markup_max_percent is none %}—{% else %}{{ '%.2f'|format(ns.ozon.markup_max_percent) }} %{% endif %}</td>
-                        {% else %}
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
                         {% endif %}
+                        <td class="col-sku">{{ product.sku or '—' }}</td>
+                        {% if tab == 'prices' %}
+                        <td class="col-name">{{ product.name }}</td>
+                        <td>{{ '%.2f'|format(product.cost_price) }}</td>
+                        <td>
+                            <div class="store-group">
+                                <span class="store-label">Озон</span>
+                                {{ price_pair(product.price_ozon, exchange_rate) }}
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">Яндекс</span>
+                                {{ price_pair(product.price_yandex, exchange_rate) }}
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">ВБ</span>
+                                {{ price_pair(product.price_wb, exchange_rate) }}
+                            </div>
+                        </td>
+                        <td class="ozon-commission">
+                            <div class="store-group">
+                                <span class="store-label">Озон</span>
+                                {% if ns.ozon %}
+                                    {% if ns.ozon.ozon_error %}<div class="error">{{ ns.ozon.ozon_error }}</div>{% endif %}
+                                    {{ commission_rub_pair(ns.ozon.fbs_commission_min, ns.ozon.fbs_commission_max) }}
+                                {% else %} — {% endif %}
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">Яндекс</span>
+                                —
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">ВБ</span>
+                                —
+                            </div>
+                        </td>
+                        <td>
+                            <div class="store-group">
+                                <span class="store-label">Озон</span>
+                                {% if ns.ozon and ns.ozon.markup_min_percent is not none and ns.ozon.markup_max_percent is not none %}{{ '%.2f'|format(ns.ozon.markup_min_percent) }}–{{ '%.2f'|format(ns.ozon.markup_max_percent) }} %{% else %}—{% endif %}
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">Яндекс</span>
+                                —
+                            </div>
+                            <div class="store-group">
+                                <span class="store-label">ВБ</span>
+                                —
+                            </div>
+                        </td>
                         {% elif tab == 'stock' %}
-                        <td>{{ product.name }}</td>
+                        <td class="col-name">{{ product.name }}</td>
                         <td>{{ product.stock_spb_tp }}</td>
                         <td>{{ product.stock_msk }}</td>
                         <td>{{ product.stock_spb_osh }}</td>
@@ -159,7 +182,7 @@
                         <td>{% if ns.ozon and ns.ozon.ozon_fbs_stock is not none %}{{ ns.ozon.ozon_fbs_stock }}{% else %}—{% endif %}</td>
                         {% else %}
                         <td>{{ product.barcode or '—' }}</td>
-                        <td>{{ product.name }}</td>
+                        <td class="col-name">{{ product.name }}</td>
                         {% for m in marketplaces %}
                         <td>{{ product.marketplace_status(m.id) or '—' }}</td>
                         {% endfor %}

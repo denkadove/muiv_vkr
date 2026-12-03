@@ -169,7 +169,10 @@ def seed(xlsx_path: str) -> None:
                 product = Product(
                     sku=sku,
                     name=str(name).strip(),
-                    selling_price=price,
+                    # NOT NULL: пустая цена → 0. В источнике только цена Озона; остальные цены копируем из неё.
+                    price_ozon=price or 0,
+                    price_yandex=price or 0,
+                    price_wb=price or 0,
                     category_id=category.id,
                 )
                 db.session.add(product)

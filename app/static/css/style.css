@@ -737,6 +737,29 @@ form {
     white-space: nowrap;
 }
 
+/* SKU: ширина до 20 символов, длинные значения переносятся. */
+.col-sku {
+    width: 20ch;
+    max-width: 20ch;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Название: ширина до 40 символов, длинные значения переносятся. */
+.col-name {
+    width: 40ch;
+    max-width: 40ch;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.data-table thead th.col-sku,
+.data-table thead th.col-name {
+    white-space: normal;
+}
+
 .data-table tbody tr:last-child td {
     border-bottom: none;
 }
@@ -921,6 +944,29 @@ datalist option {
     color: var(--color-muted);
 }
 
+/* Цена продажи: обе валюты и разделитель остаются на одной строке. */
+.price-pair {
+    white-space: nowrap;
+}
+
+.price-pair .price-usd,
+.price-pair .price-rub {
+    display: inline;
+}
+
+/* Группы по магазинам внутри ячейки на вкладке «Цены» */
+.store-group {
+    display: block;
+    margin: 2px 0;
+}
+
+.store-label {
+    display: block;
+    font-size: 0.7rem;
+    line-height: 1.2;
+    color: var(--color-muted);
+}
+
 /* 9.2 Импорт и комиссии Ozon на вкладке «Цены» */
 .ozon-import-form {
     margin-bottom: 12px;
@@ -931,7 +977,7 @@ datalist option {
 }
 
 .ozon-commission {
-    white-space: nowrap;
+    white-space: normal;
 }
 
 /* 10. Планшет и выше */

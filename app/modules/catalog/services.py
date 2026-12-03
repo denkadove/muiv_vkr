@@ -100,7 +100,10 @@ def _apply_product_fields(product: Product, form: ProductForm, category: Categor
     product.name = form.name.data
     product.sku = form.sku.data.strip() if form.sku.data else None
     product.barcode = int(barcode) if barcode else None
-    product.selling_price = form.selling_price.data
+    # Пустая цена → 0: колонки цен NOT NULL. Цены независимы, без автокопирования.
+    product.price_ozon = form.price_ozon.data if form.price_ozon.data is not None else 0
+    product.price_yandex = form.price_yandex.data if form.price_yandex.data is not None else 0
+    product.price_wb = form.price_wb.data if form.price_wb.data is not None else 0
     product.weight = form.weight.data
     product.length = form.length.data
     product.width = form.width.data

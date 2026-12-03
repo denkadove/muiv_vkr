@@ -3,7 +3,7 @@
 {% if rate is none or usd is none %}—
 {% else %}
 {% set rub = usd_to_rub(usd, rate) %}
-<span class="price-usd">{{ '%.2f'|format(usd) }} $</span><span class="price-rub">{{ '%.2f'|format(rub) }} ₽</span>
+<span class="price-pair"><span class="price-usd">{{ '%.2f'|format(usd) }} $</span> / <span class="price-rub">{{ '%.2f'|format(rub) }} ₽</span></span>
 {% endif %}
 {% endmacro %}
 
@@ -12,5 +12,13 @@
 {% else %}
 {% set usd = rub_to_usd(rub, rate) %}
 <span class="price-usd">{{ '%.2f'|format(usd) }} $</span><span class="price-rub">{{ '%.2f'|format(rub) }} ₽</span>
+{% endif %}
+{% endmacro %}
+
+{# Пара комиссии в рублях: мин, макс; «—», если чего-то нет. #}
+{% macro commission_rub_pair(min_rub, max_rub) %}
+{% if min_rub is none or max_rub is none %}—
+{% else %}
+<span class="price-rub">{{ '%.2f'|format(min_rub) }} — {{ '%.2f'|format(max_rub) }} ₽</span>
 {% endif %}
 {% endmacro %}

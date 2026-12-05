@@ -1,7 +1,14 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{% if category %} Редактирование {% else %} Создание {% endif %} категории товара — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if category %} Редактирование категории товара: {{ category.name }}
+    {% else %} Создание категории товара {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{% if category %} Редактирование {% else %} Создание {% endif %} категории товара</h2>
+    <h2>
+        {% if category %} Редактирование категории товара: {{ category.name }}
+        {% else %} Создание категории товара
+        {% endif %}
+    </h2>
 
     <form method="POST">
         {{ form.hidden_tag() }}

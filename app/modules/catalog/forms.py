@@ -13,7 +13,6 @@ class MarketplaceStatusForm(FlaskForm):
 
     marketplace_id = HiddenField()
     external_offer_id = StringField("Offer ID", validators=[Length(max=255, message="Не более 255 символов.")])
-    wb_chrt_id = IntegerField("chrtId WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     status = SelectField("Статус", choices=[
         ("v", "Размещён"),
         ("o", "На модерации"),
@@ -63,12 +62,13 @@ class ProductForm(FlaskForm):
     # Цены продажи по маркетплейсам; пустое значение допускается, сервис превращает в 0.
     price_ozon = DecimalField("Цена на Озон, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     price_yandex = DecimalField("Цена на Яндекс, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
-    price_wb = DecimalField("Цена на ВБ, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
+    price_wb = DecimalField("Цена на WB, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     # Категория Яндекс Маркета; пустое значение допускается.
     yandex_category_id = IntegerField("ID категории Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     # Категория Wildberries для комиссии kgvpMarketplace.
     wb_subject_id = IntegerField("ID подкатегории WB (subjectID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     wb_parent_id = IntegerField("ID родительской категории WB (parentID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    wb_chrt_id = IntegerField("chrtId WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     weight = FloatField("Вес, кг", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     length = FloatField("Длина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     width = FloatField("Ширина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
@@ -115,7 +115,6 @@ class MarketplaceForm(FlaskForm):
         ("Яндекс", "Яндекс"),
         ("Озон", "Озон"),
         ("WB", "WB"),
-        ("ВБ", "ВБ"),
     ], validators=[DataRequired(message="Поле обязательно для заполнения.")])
     # Api-ключ необязателен для всех типов магазинов; пустая строка сохраняется как NULL.
     api_key = StringField("Api-ключ", validators=[Optional()])

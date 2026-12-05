@@ -1,12 +1,18 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{% if marketplace %} Редактирование {% else %} Создание {% endif %} Маркетплейса — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if marketplace %} Редактирование магазина: {{ marketplace.name }}
+    {% else %} Создание магазина {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{% if marketplace %} Редактирование {% else %} Создание {% endif %} маркетплейса</h2>
+    <h2>
+        {% if marketplace %} Редактирование магазина: {{ marketplace.name }}
+        {% else %} Создание магазина {% endif %}
+    </h2>
 
     {% set marketplace_type_value = form.marketplace_type.data or "" %}
     {% set is_ozon = marketplace_type_value == "Озон" %}
     {% set is_yandex = marketplace_type_value == "Яндекс" %}
-    {% set is_wb = marketplace_type_value == "WB" or marketplace_type_value == "ВБ" %}
+    {% set is_wb = marketplace_type_value == "WB" %}
 
     <div class="tabs">
         <a class="tab-link {{ 'active' if tab == 'main' }}" href="?tab=main">Основное</a>

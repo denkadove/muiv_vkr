@@ -8,7 +8,6 @@ import requests
 from app.modules.catalog.integrations.base import MarketplaceApiError
 
 WB_MARKETPLACE_TYPE: str = "WB"
-WB_MARKETPLACE_TYPES: tuple[str, str] = ("WB", "ВБ")
 WB_COMMON_API_BASE_URL: str = "https://common-api.wildberries.ru"
 WB_MARKETPLACE_API_BASE_URL: str = "https://marketplace-api.wildberries.ru"
 WB_TARIFFS_COMMISSION_URL: str = f"{WB_COMMON_API_BASE_URL}/api/v1/tariffs/commission"

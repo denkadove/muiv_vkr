@@ -1,7 +1,14 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{{ 'Редактирование' if user else 'Создание' }} пользователя — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if user %} Редактирование пользователя: {{ user.username }}
+    {% else %} Создание пользователя {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{{ 'Редактирование' if user else 'Создание' }} пользователя</h2>
+    <h2>
+        {% if user %} Редактирование пользователя: {{ user.username }}
+        {% else %} Создание пользователя
+        {% endif %}
+    </h2>
 
     <form method="POST">
         {{ form.hidden_tag() }}

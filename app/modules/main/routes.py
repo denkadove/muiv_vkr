@@ -12,8 +12,8 @@ CHANGELOG_CATEGORY = "Обновление функционала"
 INFO_CATEGORY = "Информация"
 
 
-def _render_info_page(slug: str):
-    """Рендерит инфо-страницу из контента; `slug: str`; возвращает `str`."""
+def _render_info_page(slug: str, template: str = "page.html"):
+    """Рендерит инфо-страницу из контента; `slug: str`, `template: str`; возвращает `str`."""
     from app.modules.content.models import ContentCategory, ContentMaterial
 
     material = (
@@ -24,7 +24,7 @@ def _render_info_page(slug: str):
         .filter(ContentCategory.name == INFO_CATEGORY)
         .first()
     )
-    return render_template("page.html", material=material)
+    return render_template(template, material=material)
 
 
 def register_routes(app: Flask) -> None:
@@ -43,7 +43,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/")
     def index() -> str:
         """Отдаёт главную страницу из контента; аргументы нет; возвращает `str`."""
-        return _render_info_page("index")
+        return _render_info_page("index", template="index.html")
 
     @app.route("/privacy")
     def privacy() -> str:

@@ -1,10 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ material.title if material else config.APP_NAME }} — {{ config.APP_NAME }}{% endblock %}
 {% block content %}
-    {% if material %}
-    <h1>{{ material.title }}</h1>
-    {{ material.body | safe }}
-    {% else %}
-    <p>Страница не найдена.</p>
-    {% endif %}
+    <div class="content-page">
+        {% if material %}
+        <h1 class="page-title">{{ material.title }}</h1>
+        <div class="content-section">
+            {{ material.body | safe }}
+        </div>
+        {% else %}
+        <section class="empty-state" aria-live="polite">
+            <h1>Страница не найдена</h1>
+            <p>Материал не найден или отключён.</p>
+            <p><a class="btn btn-primary" href="{{ url_for('index') }}">На главную</a></p>
+        </section>
+        {% endif %}
+    </div>
 {% endblock %}

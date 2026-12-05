@@ -59,7 +59,6 @@ class ProductMarketplace(db.Model):
     yandex_error = db.Column(db.String(255), nullable=True)
 
     # Данные интеграции с Wildberries для связи товара и магазина.
-    wb_chrt_id = db.Column(db.Integer, nullable=True)
     wb_stock = db.Column(db.Integer, nullable=True)
     wb_data = db.Column(db.JSON, nullable=True)
     wb_commission_percent = db.Column(db.Numeric(10, 4), nullable=True)
@@ -78,7 +77,7 @@ class ProductMarketplace(db.Model):
             return as_decimal(self.product.price_ozon)
         if marketplace_type == YANDEX_MARKETPLACE_TYPE:
             return as_decimal(self.product.price_yandex)
-        if marketplace_type in ("ВБ", "WB"):
+        if marketplace_type == "WB":
             return as_decimal(self.product.price_wb)
         return None
 
@@ -96,7 +95,7 @@ class ProductMarketplace(db.Model):
                 return total
             return None
 
-        if marketplace_type in ("WB", "ВБ"):
+        if marketplace_type == "WB":
             percent = as_decimal(self.wb_commission_percent)
             price = self.price_for_marketplace()
             rate = get_exchange_rate()
@@ -205,6 +204,8 @@ class Product(db.Model):
     # Категория/подкатегория товара в Wildberries для расчёта комиссии.
     wb_subject_id = db.Column(db.Integer, nullable=True)
     wb_parent_id = db.Column(db.Integer, nullable=True)
+    # Идентификатор вариации WB (chrtId), один на товар.
+    wb_chrt_id = db.Column(db.Integer, nullable=True)
     # Совместимый alias на price_ozon для нетронутого отчёта, /products, формы и сидинга.
     selling_price = db.synonym("price_ozon")
     weight = db.Column(db.Float, nullable=True)
@@ -327,6 +328,13 @@ class Marketplace(db.Model):
     """Маркетплейсы."""
 
     __tablename__ = "marketplaces"
+    # Только три типа маркетплейсов; `ВБ` нормализовано в `WB`.
+    __table_args__ = (
+        db.CheckConstraint(
+            "marketplace_type IN ('Озон', 'Яндекс', 'WB')",
+            name="ck_marketplaces_marketplace_type",
+        ),
+    )
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False, unique=True)
     short_name = db.Column(db.String(50), nullable=True)

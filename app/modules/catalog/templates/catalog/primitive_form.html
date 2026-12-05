@@ -1,7 +1,13 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{{ 'Редактирование' if primitive else 'Создание' }} примитива — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if primitive %} Редактирование примитива: {{ primitive.name }}
+    {% else %} Создание примитива {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{{ 'Редактирование' if primitive else 'Создание' }} примитива</h2>
+    <h2>
+        {% if primitive %} Редактирование примитива: {{ primitive.name }}
+        {% else %} Создание примитива {% endif %}
+    </h2>
 
     <form method="POST">
         {{ form.hidden_tag() }}

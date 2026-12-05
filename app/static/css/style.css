@@ -969,6 +969,14 @@ datalist option {
     gap: 8px;
 }
 
+/* Дропдауны блока обновления: по размеру контента, не более 90 символов. */
+.product-import-form select {
+    width: max-content;
+    max-width: 90ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .is-disabled {
     color: var(--color-muted);
 }
@@ -1278,5 +1286,278 @@ datalist option {
     .changelog-entry {
         flex-direction: column;
         gap: 0.4rem;
+    }
+}
+
+/* Форма товара: секции, адаптивный grid и sticky actions. */
+.product-form {
+    width: 100%;
+    max-width: none;
+}
+
+.product-form .form-section {
+    margin: 0 0 14px;
+    padding: 14px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.product-form .form-section__title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    line-height: 1.25;
+}
+
+.product-form .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px 14px;
+    align-items: start;
+}
+
+.product-form .form-grid--prices,
+.product-form .form-grid--details {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.product-form .form-grid .form-group {
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.product-form .form-field--wide {
+    grid-column: 1 / -1;
+}
+
+.product-form .form-field--narrow {
+    max-width: 280px;
+}
+
+.product-form .form-control {
+    min-width: 0;
+}
+
+.product-form #description-editor {
+    min-height: 180px;
+    resize: vertical;
+}
+
+.product-form .checkbox-field {
+    min-height: 34px;
+    align-items: center;
+}
+
+.product-form .marketplace-grid {
+    display: grid;
+    gap: 10px;
+}
+
+.product-form .marketplace-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(200px, 1.2fr);
+    gap: 10px 12px;
+    align-items: end;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.product-form .marketplace-row__name {
+    align-self: center;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.product-form .marketplace-field {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.product-form .marketplace-row .form-label {
+    display: inline;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.product-form .marketplace-field .form-control {
+    width: 100%;
+}
+
+.product-form .marketplace-row > input[type="hidden"] {
+    display: none;
+}
+
+.product-form #composition-rows {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.product-form .composition-row {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) 90px auto;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 0;
+}
+
+.product-form .composition-row .form-control {
+    width: 100%;
+}
+
+.product-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: flex-end;
+    margin: 14px 0 0;
+    padding: 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: 0 -4px 14px rgba(26, 35, 51, 0.08);
+}
+
+@media (max-width: 760px) {
+    .product-form .form-grid,
+    .product-form .form-grid--prices,
+    .product-form .form-grid--details,
+    .product-form .composition-row {
+        grid-template-columns: 1fr;
+    }
+
+    .product-form .form-section {
+        padding: 12px;
+    }
+
+    .product-form .form-field--narrow {
+        max-width: none;
+    }
+
+    .product-form .marketplace-row {
+        grid-template-columns: 1fr;
+    }
+
+    .product-form .marketplace-field {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .product-form .form-actions {
+        justify-content: stretch;
+    }
+
+    .product-form .form-actions .btn {
+        width: 100%;
+        text-align: center;
+    }
+}
+
+/* Главная и информационные страницы. */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 100;
+    padding: 8px 12px;
+    background: var(--color-surface);
+    color: var(--color-accent);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.skip-link:focus {
+    left: 12px;
+}
+
+.content-page {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 8px 12px 32px;
+}
+
+.page-title {
+    margin: 8px 0 16px;
+}
+
+.content-section {
+    min-width: 0;
+}
+
+.content-section img,
+.landing-page img {
+    max-width: 100%;
+    height: auto;
+}
+
+.empty-state {
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    text-align: center;
+}
+
+.landing-page .landing-hero {
+    padding: clamp(1.5rem, 4vw, 3rem) 1rem 1.5rem;
+    text-align: center;
+    border-radius: 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    margin-bottom: 1.5rem;
+}
+
+.landing-page .landing-block {
+    background: var(--color-surface);
+    margin: 1.5rem 0;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+}
+
+.landing-page .landing-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.landing-page .landing-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.landing-page .landing-cta {
+    display: flex;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+/* Активная ссылка: синий фон + светлый текст; `aria-current` не затемняет цвет. */
+.main-menu__link[aria-current="page"] {
+    background: var(--color-accent);
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .content-page {
+        padding: 8px 10px 24px;
+    }
+
+    .landing-page .landing-steps {
+        grid-template-columns: 1fr;
+    }
+
+    .main-menu {
+        flex-wrap: wrap;
     }
 }

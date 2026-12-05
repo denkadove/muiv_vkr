@@ -14,28 +14,32 @@
         />
         <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}" />
     </head>
-{% block header %}{% include 'structure/header.html' %}{% endblock %}
-{% block main_menu %}{% include 'structure/main_menu.html' %}{% endblock %}
+    <body>
+        <a class="skip-link" href="#main">К содержимому</a>
+        {% block header %}{% include 'structure/header.html' %}{% endblock %}
+        {% block main_menu %}{% include 'structure/main_menu.html' %}{% endblock %}
 
-{% if breadcrumbs %}
-<nav class="breadcrumbs" aria-label="Хлебные крошки">
-    {% for crumb in breadcrumbs %}
-        {% if crumb.url %}
-            <a href="{{ crumb.url }}">{{ crumb.name }}</a>
-        {% else %}
-            <span>{{ crumb.name }}</span>
+        {% if breadcrumbs %}
+        <nav class="breadcrumbs" aria-label="Хлебные крошки">
+            {% for crumb in breadcrumbs %}
+                {% if crumb.url %}
+                    <a href="{{ crumb.url }}">{{ crumb.name }}</a>
+                {% else %}
+                    <span>{{ crumb.name }}</span>
+                {% endif %}
+                {% if not loop.last %} <span class="breadcrumb-sep">›</span> {% endif %}
+            {% endfor %}
+        </nav>
         {% endif %}
-        {% if not loop.last %} <span class="breadcrumb-sep">›</span> {% endif %}
-    {% endfor %}
-</nav>
-{% endif %}
 
-<main class="{% block main_class %}site-main{% endblock %}">
-{% block content %}
-{% endblock %}
-</main>
+        <main id="main" class="{% block main_class %}site-main{% endblock %}">
+        {% block content %}
+        {% endblock %}
+        </main>
 
-{% include 'structure/confirm_modal.html' %}
-<script type="text/javascript" src="{{ url_for('static', filename='js/main.js') }}"></script>
-{% block footer %}{% include 'structure/footer.html' %}{% endblock %}
+        {% include 'structure/confirm_modal.html' %}
+        <script type="text/javascript" src="{{ url_for('static', filename='js/main.js') }}"></script>
+        {% block footer %}{% include 'structure/footer.html' %}{% endblock %}
+    </body>
+</html>
 

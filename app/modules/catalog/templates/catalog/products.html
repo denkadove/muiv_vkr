@@ -8,21 +8,33 @@
         <div class="page-header-actions">
             <form method="POST" action="{{ url_for('catalog.import_marketplace', **form_args) }}" class="product-import-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <select name="marketplace_id" class="form-control">
-                    <option value="">Все магазины</option>
+                {# Что обновить; `prices`/`characteristics` — заглушки TODO. #}
+                <select name="update" class="form-control" aria-label="Что обновить">
+                    {# TODO: обновление цен (нашей цены на маркетплейс). #}
+                    <option value="prices" class="is-disabled" disabled>Цены</option>
+                    {# TODO: обновление характеристик/параметров товара с маркетплейса. #}
+                    <option value="characteristics" class="is-disabled" disabled>Параметры</option>
+                    <option value="commissions">Комиссии</option>
+                    <option value="stocks">Остатки</option>
+                    <option value="all" selected>Все</option>
+                </select>
+                {# Где обновить; `filter` — заглушка TODO (обновление по фильтру). #}
+                <select name="update_marketplace_id" class="form-control" aria-label="Где обновить">
+                    <option value="">Все</option>
                     {% for marketplace in marketplaces %}
-                    <option value="{{ marketplace.id }}"
-                            {% if marketplace.marketplace_type not in (ozon_type, yandex_type, wb_type, "ВБ") %}class="is-disabled" disabled{% endif %}>
-                        {{ marketplace.short_name or marketplace.name }}
+                    <option value="{{ marketplace.id }}">
+                        {{ marketplace.name }}
                     </option>
                     {% endfor %}
+                    {# TODO: обновление товаров, отобранных текущим фильтром. #}
+                    <option value="filter" class="is-disabled" disabled>Фильтр</option>
                 </select>
                 <button type="submit" class="btn btn-secondary btn-sm">Обновить</button>
             </form>
             <form method="POST" action="{{ url_for('catalog.update_prices', **form_args) }}" enctype="multipart/form-data" class="product-price-update-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <input type="file" name="file" accept=".xlsx" id="price-update-file" class="price-update-file-input" hidden onchange="this.form.submit()" />
-                <button type="button" class="btn btn-secondary btn-sm" id="price-update-btn" onclick="document.getElementById('price-update-file').click()">Обновить цены</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="price-update-btn" onclick="document.getElementById('price-update-file').click()">Импорт цен</button>
             </form>
             <a class="btn btn-primary" href="{{ url_for('catalog.product_create') }}">Создать товар</a>
         </div>
@@ -95,7 +107,7 @@
                         <th>СПБ БШО</th>
                         <th>FBS Ozon</th>
                         <th>Остатки Яндекс</th>
-                        <th>Остатки ВБ</th>
+                        <th>Остатки WB</th>
                         {% else %}
                         <th>Штрихкод</th>
                         <th class="col-name">Название</th>
@@ -120,7 +132,7 @@
                                 {% set ns.yandex = link %}
                             {% endif %}
                         {% endif %}
-                        {% if link.marketplace and link.marketplace.marketplace_type in (wb_type, "ВБ") %}
+                        {% if link.marketplace and link.marketplace.marketplace_type == wb_type %}
                             {% if ns.wb is none or (link.status == 'v' and ns.wb.status != 'v') %}
                                 {% set ns.wb = link %}
                             {% endif %}
@@ -144,7 +156,7 @@
                                 {{ price_pair(product.price_yandex, exchange_rate) }}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ:</span>
+                                <span class="store-label">WB:</span>
                                 {{ price_pair(product.price_wb, exchange_rate) }}
                             </div>
                         </td>
@@ -164,7 +176,7 @@
                                 {% else %} — {% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ:</span>
+                                <span class="store-label">WB:</span>
                                 {% if ns.wb %}
                                     {% if ns.wb.wb_error %}<div class="error">{{ ns.wb.wb_error }}</div>{% endif %}
                                     {% if not ns.wb.wb_error %}{{ commission_rub_pair(ns.wb.fbs_commission_min, ns.wb.fbs_commission_max) }}{% endif %}
@@ -181,7 +193,7 @@
                                 {% if ns.yandex and ns.yandex.markup_min_percent is not none and ns.yandex.markup_max_percent is not none %}{{ '%.2f'|format(ns.yandex.markup_min_percent) }} %{% elif not ns.yandex or not ns.yandex.yandex_error %}—{% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ:</span>
+                                <span class="store-label">WB:</span>
                                 {% if ns.wb and ns.wb.markup_min_percent is not none and ns.wb.markup_max_percent is not none %}{{ '%.2f'|format(ns.wb.markup_min_percent) }}–{{ '%.2f'|format(ns.wb.markup_max_percent) }} %{% else %}—{% endif %}
                             </div>
                         </td>

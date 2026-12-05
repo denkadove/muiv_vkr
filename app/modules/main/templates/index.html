@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ material.title if material else config.APP_NAME }} — {{ config.APP_NAME }}{% endblock %}
+{% block meta_description %}{{ config.APP_NAME }}: каталог товаров, цены, комиссии, остатки, размещения и отчёты для Озон, Яндекс Маркета и WB.{% endblock %}
+{% block content %}
+    <div class="content-page landing-page">
+        {% if material %}
+            <h1 class="page-title">{{ material.title }}</h1>
+            <div class="content-section landing-content">
+                {{ material.body | safe }}
+            </div>
+        {% else %}
+            <section class="empty-state" aria-live="polite">
+                <h1>Главная страница</h1>
+                <p>Контент пока не найден.</p>
+                <p><a class="btn btn-primary" href="{{ url_for('docs') }}">Открыть справку</a></p>
+            </section>
+        {% endif %}
+    </div>
+{% endblock %}

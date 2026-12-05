@@ -14,9 +14,12 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.modules.catalog.forms import CategoryForm, MarketplaceForm, ProductForm
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPES
+from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.settings.constants import DEFAULT_CATEGORY_NAME
+
+# Единственные допустимые типы маркетплейса;
+ALLOWED_MARKETPLACE_TYPES: tuple[str, ...] = ("Озон", "Яндекс", "WB")
 from app.modules.catalog.models import (
     Category,
     Marketplace,
@@ -44,7 +47,6 @@ YANDEX_LINK_FIELDS = (
 
 # Импортированные данные Wildberries не должны теряться при редактировании товара.
 WB_LINK_FIELDS = (
-    "wb_chrt_id",
     "wb_stock",
     "wb_data",
     "wb_commission_percent",
@@ -146,6 +148,7 @@ def _apply_product_fields(product: Product, form: ProductForm, category: Categor
     product.yandex_category_id = form.yandex_category_id.data
     product.wb_subject_id = form.wb_subject_id.data
     product.wb_parent_id = form.wb_parent_id.data
+    product.wb_chrt_id = form.wb_chrt_id.data
     product.weight = form.weight.data
     product.length = form.length.data
     product.width = form.width.data
@@ -181,7 +184,6 @@ def _sync_marketplace_links(product_id: int, lines: list) -> None:
         data["external_offer_id"] = (
             str(_line_value(line, "external_offer_id") or "").strip() or None
         )
-        data["wb_chrt_id"] = _line_value(line, "wb_chrt_id")
         db.session.add(ProductMarketplace(
             product_id=product_id,
             marketplace_id=mp_id,
@@ -362,6 +364,8 @@ def delete_product(product_id: int) -> None:
 
 def create_marketplace(form: MarketplaceForm) -> Marketplace:
     """Создаёт маркетплейс."""
+    if form.marketplace_type.data not in ALLOWED_MARKETPLACE_TYPES:
+        raise ValueError("Недопустимый тип маркетплейса.")
     marketplace = Marketplace(
         name=form.name.data,
         marketplace_type=form.marketplace_type.data,
@@ -394,6 +398,8 @@ def update_marketplace(marketplace_id: int, form: MarketplaceForm) -> Marketplac
     if marketplace is None:
         raise LookupError("Маркетплейс не найден.")
 
+    if form.marketplace_type.data not in ALLOWED_MARKETPLACE_TYPES:
+        raise ValueError("Недопустимый тип маркетплейса.")
     marketplace.name = form.name.data
     marketplace.marketplace_type = form.marketplace_type.data
     marketplace.description = form.description.data
@@ -635,7 +641,7 @@ def _price_field(marketplace_type: str) -> str | None:
         return "price_ozon"
     if marketplace_type == YANDEX_MARKETPLACE_TYPE:
         return "price_yandex"
-    if marketplace_type in WB_MARKETPLACE_TYPES:
+    if marketplace_type == WB_MARKETPLACE_TYPE:
         return "price_wb"
     return None
 

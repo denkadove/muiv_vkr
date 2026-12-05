@@ -11,7 +11,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from app.modules.catalog.commission import FBS_MAX_FIELDS, FBS_MIN_FIELDS, _sum_commissions
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPES
+from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.catalog.models import Marketplace, Product, ProductMarketplace
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
@@ -94,7 +94,7 @@ def _fbs_stock(link: ProductMarketplace) -> int | None:
     marketplace_type = link.marketplace.marketplace_type if link.marketplace else ""
     if marketplace_type == OZON_MARKETPLACE_TYPE:
         return link.ozon_fbs_stock
-    if marketplace_type in WB_MARKETPLACE_TYPES:
+    if marketplace_type == WB_MARKETPLACE_TYPE:
         return link.wb_stock
     if marketplace_type == YANDEX_MARKETPLACE_TYPE:
         return link.yandex_stock
@@ -151,7 +151,7 @@ def _commission_formulas(link: ProductMarketplace, row: int, rate: Decimal | Non
         max_formula = f"={ref}*{_fmt(slope)}+{_fmt(logistics_max_usd)}"
         return min_formula, max_formula
 
-    if marketplace_type in WB_MARKETPLACE_TYPES:
+    if marketplace_type == WB_MARKETPLACE_TYPE:
         # комиссия_usd = O*процент_WB/100; min=max; курс сокращается.
         wb_percent = as_decimal(link.wb_commission_percent)
         if wb_percent is None:

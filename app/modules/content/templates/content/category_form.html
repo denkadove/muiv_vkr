@@ -1,7 +1,14 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{{ 'Править категорию' if category else 'Новая категория' }} — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if category %} Редактировать категорию: {{ category.name }}
+    {% else %} Новая категория {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{{ 'Править категорию' if category else 'Новая категория' }}</h2>
+    <h2>
+        {% if category %} Редактировать категорию: {{ category.name }}
+        {% else %} Новая категория
+        {% endif %}
+    </h2>
     <form method="POST" class="auth-form">
         {{ form.hidden_tag() }}
         <div class="form-group">

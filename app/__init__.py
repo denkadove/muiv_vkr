@@ -1,7 +1,6 @@
 """Фабрика приложения: инициализация расширений и блюпринтов."""
 
 import importlib
-import os
 
 from flask import Flask, session
 
@@ -94,12 +93,6 @@ def create_app() -> Flask:
     def inject_breadcrumbs() -> dict:
         """Передаёт хлебные крошки в шаблоны; аргументы нет; возвращает `dict`."""
         return {"breadcrumbs": build_breadcrumbs()}
-
-    @app.context_processor
-    def inject_tiny_api_key() -> dict:
-        """Передаёт Tiny API key из настроек или окружения; аргументы нет; возвращает `dict`."""
-        key = get_setting("tiny_api_key") or os.environ.get("TINY_API_KEY") or "no-api-key"
-        return {"tiny_api_key": key}
 
     @app.context_processor
     def inject_exchange_rate() -> dict:

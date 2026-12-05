@@ -1,87 +1,117 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{% if product %} Редактирование {% else %} Создание {% endif %} товара — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if product %} Редактирование товара: {{ product.name }}
+    {% else %} Создание товара {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{% if product %} Редактирование {% else %} Создание {% endif %} товара</h2>
+    <h2>
+        {% if product %} Редактирование товара: {{ product.name }}
+        {% else %} Создание товара
+        {% endif %}
+    </h2>
 
     <div class="tabs">
         <a class="tab-link {{ 'active' if tab == 'main' }}" href="?tab=main">Основное</a>
         <a class="tab-link {{ 'active' if tab == 'description' }}" href="?tab=description">Описание</a>
     </div>
 
-    <form method="POST" id="product-form" enctype="multipart/form-data">
+    <form method="POST" id="product-form" class="product-form" enctype="multipart/form-data">
         {{ form.hidden_tag() }}
         <input type="hidden" name="tab" value="{{ tab }}" />
 
         <div class="tab-content {{ 'hidden' if tab != 'main' }}" id="tab-main">
-            <!-- Основные данные -->
-            <div class="form-row">
-                <div class="form-group">
-                    {{ form.name.label(class="form-label") }} {{ form.name(class="form-control") }}
-                    {% if form.name.errors %}<div class="error">{% for e in form.name.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    {{ form.sku.label(class="form-label") }} {{ form.sku(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.barcode.label(class="form-label") }} {{ form.barcode(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.price_ozon.label(class="form-label") }} {{ form.price_ozon(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.price_yandex.label(class="form-label") }} {{ form.price_yandex(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.price_wb.label(class="form-label") }} {{ form.price_wb(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.yandex_category_id.label(class="form-label") }} {{ form.yandex_category_id(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.wb_subject_id.label(class="form-label") }} {{ form.wb_subject_id(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.wb_parent_id.label(class="form-label") }} {{ form.wb_parent_id(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    <div class="checkbox-field">
-                        {{ form.active(class="checkbox-input") }}
-                        {{ form.active.label(class="checkbox-label") }}
+            <section class="form-section">
+                <h3 class="form-section__title">Основное</h3>
+                <div class="form-grid">
+                    <div class="form-group form-field--wide">
+                        {{ form.name.label(class="form-label") }} {{ form.name(class="form-control") }}
+                        {% if form.name.errors %}
+                        <div class="error">{% for error in form.name.errors %}<span>{{ error }}</span>{% endfor %}</div>
+                        {% endif %}
+                    </div>
+                    <div class="form-group">
+                        {{ form.category_id.label(class="form-label") }} {{ form.category_id(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.sku.label(class="form-label") }} {{ form.sku(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.barcode.label(class="form-label") }} {{ form.barcode(class="form-control") }}
+                    </div>
+                    <div class="form-group form-field--narrow">
+                        <div class="checkbox-field">
+                            {{ form.active(class="checkbox-input") }}
+                            {{ form.active.label(class="checkbox-label") }}
+                        </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- Категория и маркетплейсы -->
-            <div class="form-group">
-                {{ form.category_id.label(class="form-label") }} {{ form.category_id(class="form-control") }}
-            </div>
+            <section class="form-section">
+                <h3 class="form-section__title">Цены</h3>
+                <div class="form-grid form-grid--prices">
+                    <div class="form-group">
+                        {{ form.price_ozon.label(class="form-label") }} {{ form.price_ozon(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.price_yandex.label(class="form-label") }} {{ form.price_yandex(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.price_wb.label(class="form-label") }} {{ form.price_wb(class="form-control") }}
+                    </div>
+                </div>
+            </section>
 
-            <div class="form-group">
-                <label class="form-label">Размещение по магазинам</label>
+            <section class="form-section">
+                <h3 class="form-section__title">Яндекс</h3>
+                <div class="form-grid">
+                    <div class="form-group form-field--narrow">
+                        {{ form.yandex_category_id.label(class="form-label") }} {{ form.yandex_category_id(class="form-control") }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="form-section">
+                <h3 class="form-section__title">WB</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        {{ form.wb_subject_id.label(class="form-label") }} {{ form.wb_subject_id(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.wb_parent_id.label(class="form-label") }} {{ form.wb_parent_id(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.wb_chrt_id.label(class="form-label") }} {{ form.wb_chrt_id(class="form-control", placeholder="chrtId WB") }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="form-section">
+                <h3 class="form-section__title">Размещение по магазинам</h3>
                 <div class="marketplace-grid">
                     {% for ms in form.marketplace_statuses %}
                     <div class="marketplace-row">
-                        <span>{{ marketplaces[loop.index0].short_name or marketplaces[loop.index0].name }}</span>
-                        {{ ms.external_offer_id(class="form-control", placeholder="offer_id, например OZON-1") }}
-                        {{ ms.wb_chrt_id(class="form-control", placeholder="chrtId WB") }}
-                        {{ ms.status(class="form-control") }}
+                        <span class="marketplace-row__name">{{ marketplaces[loop.index0].name }}</span>
+                        <div class="marketplace-field">
+                            {{ ms.status.label(class="form-label", text="Статус") }} {{ ms.status(class="form-control") }}
+                        </div>
+                        <div class="marketplace-field">
+                            <label class="form-label" for="{{ ms.external_offer_id.id }}">Offer ID</label>
+                            {{ ms.external_offer_id(class="form-control", placeholder="Offer ID") }}
+                        </div>
                         {{ ms.marketplace_id() }}
                     </div>
                     {% endfor %}
                 </div>
-            </div>
+            </section>
 
-            <!-- Состав -->
-            <div class="form-group">
-                <label class="form-label">Состав (примитивы)</label>
+            <section class="form-section">
+                <h3 class="form-section__title">Состав (примитивы)</h3>
                 <div id="composition-rows">
                     {% for line in form.composition %}
                     <div class="composition-row">
                         <input list="primitives-list" name="{{ line.primitive_id.name }}" value="{{ line.primitive_id.data or '' }}" class="form-control" placeholder="SKU или название" />
-                        {{ line.quantity(class="form-control") }}
+                        {{ line.quantity(class="form-control", placeholder="Кол-во", min=1) }}
                         <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
                     </div>
                     {% endfor %}
@@ -92,109 +122,88 @@
                     <option value="{{ p.sku }} — {{ p.name }}"></option>
                     {% endfor %}
                 </datalist>
-            </div>
+            </section>
         </div>
 
         <div class="tab-content {{ 'hidden' if tab != 'description' }}" id="tab-description">
-            <!-- ВГХ и бренд -->
-            <div class="form-row">
-                <div class="form-group">
-                    {{ form.weight.label(class="form-label") }} {{ form.weight(class="form-control") }}
+            <section class="form-section">
+                <h3 class="form-section__title">ВГХ и бренд</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        {{ form.weight.label(class="form-label") }} {{ form.weight(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.length.label(class="form-label") }} {{ form.length(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.width.label(class="form-label") }} {{ form.width(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.height.label(class="form-label") }} {{ form.height(class="form-control") }}
+                    </div>
                 </div>
-                <div class="form-group">
-                    {{ form.length.label(class="form-label") }} {{ form.length(class="form-control") }}
+                <div class="form-grid form-grid--details">
+                    <div class="form-group">
+                        {{ form.brand.label(class="form-label") }} {{ form.brand(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.country.label(class="form-label") }} {{ form.country(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.warranty.label(class="form-label") }} {{ form.warranty(class="form-control") }}
+                    </div>
                 </div>
-                <div class="form-group">
-                    {{ form.width.label(class="form-label") }} {{ form.width(class="form-control") }}
-                </div>
-                <div class="form-group">
-                    {{ form.height.label(class="form-label") }} {{ form.height(class="form-control") }}
-                </div>
-            </div>
+            </section>
 
-            <div class="form-row">
+            <section class="form-section">
+                <h3 class="form-section__title">Медиа</h3>
                 <div class="form-group">
-                    {{ form.brand.label(class="form-label") }} {{ form.brand(class="form-control") }}
+                    {{ form.video_url.label(class="form-label") }} {{ form.video_url(class="form-control") }}
                 </div>
+
+                {% if product and product.images %}
                 <div class="form-group">
-                    {{ form.country.label(class="form-label") }} {{ form.country(class="form-control") }}
+                    <label class="form-label">Текущие фото</label>
+                    <div class="photo-preview">
+                        {% for img in product.images %}
+                        <img src="{{ url_for('static', filename='uploads/products/' + img.filename) }}" alt="Фото" />
+                        {% endfor %}
+                    </div>
                 </div>
-                <div class="form-group">
-                    {{ form.warranty.label(class="form-label") }} {{ form.warranty(class="form-control") }}
-                </div>
-            </div>
-
-            <!-- Медиа -->
-            <div class="form-group">
-                {{ form.video_url.label(class="form-label") }} {{ form.video_url(class="form-control") }}
-            </div>
-
-            {% if product and product.images %}
-            <div class="form-group">
-                <label class="form-label">Текущие фото</label>
-                <div class="photo-preview">
-                    {% for img in product.images %}
-                    <img src="{{ url_for('static', filename='uploads/products/' + img.filename) }}" alt="Фото" />
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="form-group">
-                {{ form.images.label(class="form-label") }} {{ form.images(class="form-control") }}
-                <div id="image-preview" class="photo-preview"></div>
-            </div>
-
-            <div class="form-group">
-                {{ form.certificate.label(class="form-label") }} {{ form.certificate(class="form-control") }}
-                {% if product and product.certificate %}
-                <small>Текущий: {{ product.certificate }}</small>
                 {% endif %}
-            </div>
 
-            <!-- Описание -->
-            <div class="form-group">
-                {{ form.description.label(class="form-label") }} {{ form.description(class="form-control", id="description-editor") }}
-                {% if form.description.errors %}<div class="error">{% for e in form.description.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
-            </div>
+                <div class="form-group">
+                    {{ form.images.label(class="form-label") }} {{ form.images(class="form-control") }}
+                    <div id="image-preview" class="photo-preview"></div>
+                </div>
+
+                <div class="form-group">
+                    {{ form.certificate.label(class="form-label") }} {{ form.certificate(class="form-control") }}
+                    {% if product and product.certificate %}
+                    <small>Текущий: {{ product.certificate }}</small>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="form-section">
+                <h3 class="form-section__title">Описание</h3>
+                <div class="form-group">
+                    {{ form.description.label(class="form-label") }} {{ form.description(class="form-control", id="description-editor") }}
+                    {% if form.description.errors %}
+                    <div class="error">{% for error in form.description.errors %}<span>{{ error }}</span>{% endfor %}</div>
+                    {% endif %}
+                </div>
+            </section>
         </div>
 
-        <div class="form-group">
+        <div class="form-actions">
             {{ form.submit(class="btn btn-primary") }}
+            <a class="btn btn-secondary" href="{{ url_for('catalog.products_list') }}">← К списку товаров</a>
         </div>
     </form>
 
-    <p><a href="{{ url_for('catalog.products_list') }}">← К списку товаров</a></p>
-
-    <script src="https://cdn.tiny.cloud/1/{{ tiny_api_key }}/tinymce/8/tinymce.min.js" referrerpolicy="origin" crossorigin="anonymous"></script>
     <script>
     (function () {
-        function initTinyMCE() {
-            if (typeof tinymce !== 'undefined' && !tinymce.get('description-editor')) {
-                tinymce.init({
-                    selector: '#description-editor',
-                    plugins: [
-                        'anchor', 'autolink', 'charmap', 'codesample', 'emoticons', 'link', 'lists', 'media', 'searchreplace', 'table', 'visualblocks', 'wordcount',
-                        'checklist', 'mediaembed', 'casechange', 'formatpainter', 'pageembed', 'a11ychecker', 'tinymcespellchecker', 'permanentpen', 'powerpaste', 'advtable', 'advcode', 'advtemplate', 'tinymceai', 'uploadcare', 'mentions', 'tinycomments', 'tableofcontents', 'footnotes', 'mergetags', 'autocorrect', 'typography', 'inlinecss', 'markdown', 'importword', 'exportword', 'exportpdf'
-                    ],
-                    toolbar: 'undo redo | tinymceai-chat tinymceai-quickactions tinymceai-review | blocks fontfamily fontsize | bold italic underline strikethrough | link media table mergetags | addcomment showcomments | spellcheckdialog a11ycheck typography uploadcare | align lineheight | checklist numlist bullist indent outdent | emoticons charmap | removeformat',
-                    tinycomments_mode: 'embedded',
-                    tinycomments_author: 'Author name',
-                    mergetags_list: [
-                        { value: 'First.Name', title: 'First Name' },
-                        { value: 'Email', title: 'Email' },
-                    ],
-                    tinymceai_token_provider: async () => {
-                        await fetch(`https://demo.api.tiny.cloud/1/{{ tiny_api_key }}/auth/random`, { method: "POST", credentials: "include" });
-                        return { token: await fetch(`https://demo.api.tiny.cloud/1/{{ tiny_api_key }}/jwt/tinymceai`, { credentials: "include" }).then(r => r.text()) };
-                    },
-                    uploadcare_public_key: 'b057c4b58c6fec5d9487',
-                    promotion: false,
-                    height: 200,
-                });
-            }
-        }
-
         function showTab(tab) {
             document.querySelectorAll('.tab-content').forEach(function (el) {
                 el.classList.toggle('hidden', el.id !== 'tab-' + tab);
@@ -202,9 +211,6 @@
             document.querySelectorAll('.tab-link').forEach(function (el) {
                 el.classList.toggle('active', el.getAttribute('href').includes('tab=' + tab));
             });
-            if (tab === 'description') {
-                setTimeout(initTinyMCE, 100);
-            }
         }
 
         var initialTab = '{{ tab }}';

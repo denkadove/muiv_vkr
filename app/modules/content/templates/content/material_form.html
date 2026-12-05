@@ -1,7 +1,14 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}{{ 'Править материал' if material else 'Новый материал' }} — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if material %} Редактировать материал: {{ material.title }}
+    {% else %} Новый материал {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{{ 'Править материал' if material else 'Новый материал' }}</h2>
+    <h2>
+        {% if material %} Редактировать материал: {{ material.title }}
+        {% else %} Новый материал
+        {% endif %}
+    </h2>
     <form method="POST" class="auth-form">
         {{ form.hidden_tag() }}
         <div class="form-group">

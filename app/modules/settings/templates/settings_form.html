@@ -13,15 +13,6 @@
                 </div>
             {% endif %}
         </div>
-
-        <div class="form-group">
-            {{ form.tiny_api_key.label(class="form-label") }} {{ form.tiny_api_key(class="form-control") }}
-            {% if form.tiny_api_key.errors %}
-                <div class="error">
-                    {% for e in form.tiny_api_key.errors %}<span>{{ e }}</span>{% endfor %}
-                </div>
-            {% endif %}
-        </div>
         {% endif %}
         <div class="form-group">
             {{ form.dollar_exchange_rate.label(class="form-label") }} {{ form.dollar_exchange_rate(class="form-control") }}

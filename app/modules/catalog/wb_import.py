@@ -5,8 +5,8 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.modules.catalog.integrations import MarketplaceApiError
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPES, WildberriesMarketClient
-from app.modules.catalog.models import Marketplace, ProductMarketplace
+from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE, WildberriesMarketClient
+from app.modules.catalog.models import Marketplace, Product, ProductMarketplace
 from app.modules.catalog.ozon_import import ImportResult
 from app.modules.catalog.values import as_decimal
 
@@ -15,7 +15,7 @@ WB_NOT_FOUND: str = "WB_NOT_FOUND"
 # Сообщение об ошибке получения данных для комиссии WB.
 WB_INCOMPLETE_MESSAGE: str = "Ошибка."
 # Сообщение об отсутствии товара/категории в ответе Wildberries.
-WB_NOT_FOUND_MESSAGE: str = "Не найдено в ВБ"
+WB_NOT_FOUND_MESSAGE: str = "Не найдено в WB"
 
 
 def _merge_result(target: ImportResult, source: ImportResult) -> None:
@@ -79,7 +79,7 @@ def _apply_wb_result(link: ProductMarketplace, result: dict, now: datetime, sell
 def import_wb_data(marketplace_id: int | None = None) -> ImportResult:
     """Обновляет комиссии WB; `marketplace_id`; возвращает `ImportResult`; no-wipe."""
     result = ImportResult()
-    query = Marketplace.query.filter(Marketplace.marketplace_type.in_(WB_MARKETPLACE_TYPES))
+    query = Marketplace.query.filter(Marketplace.marketplace_type == WB_MARKETPLACE_TYPE)
     if marketplace_id is not None:
         query = query.filter(Marketplace.id == marketplace_id)
     marketplaces = query.order_by(Marketplace.id).all()
@@ -173,7 +173,7 @@ def _apply_wb_stock(link: ProductMarketplace, stock: int | None) -> None:
 def import_wb_stock(marketplace_id: int | None = None) -> ImportResult:
     """Обновляет остатки WB; `marketplace_id`; возвращает `ImportResult`; no-wipe."""
     result = ImportResult()
-    query = Marketplace.query.filter(Marketplace.marketplace_type.in_(WB_MARKETPLACE_TYPES))
+    query = Marketplace.query.filter(Marketplace.marketplace_type == WB_MARKETPLACE_TYPE)
     if marketplace_id is not None:
         query = query.filter(Marketplace.id == marketplace_id)
     marketplaces = query.order_by(Marketplace.id).all()
@@ -194,19 +194,28 @@ def import_wb_stock(marketplace_id: int | None = None) -> ImportResult:
             result.messages.append(f"«{marketplace.name}»: неверный wb_warehouse_id.")
             continue
 
-        links = ProductMarketplace.query.filter(
-            ProductMarketplace.marketplace_id == marketplace.id,
-            ProductMarketplace.wb_chrt_id.isnot(None),
-        ).all()
+        links = (
+            ProductMarketplace.query
+            .join(Product, ProductMarketplace.product_id == Product.id)
+            .filter(
+                ProductMarketplace.marketplace_id == marketplace.id,
+                Product.wb_chrt_id.isnot(None),
+            )
+            .all()
+        )
         if not links:
             result.skipped += 1
             result.messages.append(f"«{marketplace.name}»: не заполнены chrtId у товаров.")
             continue
 
-        chrt_ids = sorted({int(link.wb_chrt_id) for link in links if link.wb_chrt_id is not None and int(link.wb_chrt_id) >= 1})
+        chrt_ids = sorted({
+            int(link.product.wb_chrt_id)
+            for link in links
+            if link.product is not None and link.product.wb_chrt_id is not None and int(link.product.wb_chrt_id) >= 1
+        })
         by_chrt_id: dict[int, list[ProductMarketplace]] = {}
         for link in links:
-            chrt_id = _as_int(link.wb_chrt_id)
+            chrt_id = _as_int(link.product.wb_chrt_id if link.product is not None else None)
             if chrt_id is not None and chrt_id >= 1:
                 by_chrt_id.setdefault(chrt_id, []).append(link)
 

@@ -14,7 +14,7 @@ from app.modules.catalog.forms import (
 )
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE, WB_MARKETPLACE_TYPES
+from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
 from app.modules.catalog.ozon_import import (
     ImportResult,
     OZON_INCOMPLETE_MESSAGE,
@@ -100,7 +100,6 @@ def _prepare_marketplace_statuses(form, marketplaces, product=None) -> None:
         ) or "x"
         link = existing_links.get(marketplace.id)
         entry.external_offer_id.data = link.external_offer_id if link else None
-        entry.wb_chrt_id.data = link.wb_chrt_id if link else None
 
 
 @catalog_bp.route("/products")
@@ -163,7 +162,7 @@ def products_list() -> str:
     ]
     wb_marketplaces = [
         marketplace for marketplace in marketplaces
-        if marketplace.marketplace_type in WB_MARKETPLACE_TYPES
+        if marketplace.marketplace_type == WB_MARKETPLACE_TYPE
     ]
     return render_template("catalog/products.html", products=products, pagination=pagination,
                            categories=categories, marketplaces=marketplaces,
@@ -181,8 +180,14 @@ def products_list() -> str:
 @catalog_bp.route("/products/import", methods=["POST"])
 @manager_required
 def import_marketplace() -> Response:
-    """Обновляет комиссии/остатки; аргументы нет; возвращает `Response`; PRG, partial updates, rollback."""
-    raw_marketplace_id = request.form.get("marketplace_id")
+    """Обновляет выбранное (`update`); аргументы нет; `Response`; PRG; `update=commissions`->`import_*_data`, `update=stocks`->`import_*_stock`, `update=all`->оба; `prices`/`characteristics`/`filter`/`marketplace_id`-фильтр не влияют."""
+    # Что обновлять; неизвестное/disabled (`prices`,`characteristics`,`filter`)
+    update = (request.form.get("update") or "all").strip() or "all"
+    do_commissions = update in ("all", "commissions")
+    do_stocks = update in ("all", "stocks")
+
+    # Где обновлять;
+    raw_marketplace_id = request.form.get("update_marketplace_id")
     marketplace_id: int | None = None
     marketplace_missing = False
 
@@ -213,27 +218,33 @@ def import_marketplace() -> Response:
 
     selected_ozon_id = marketplace_id if marketplace_type == OZON_MARKETPLACE_TYPE else None
     selected_yandex_id = marketplace_id if marketplace_type == YANDEX_MARKETPLACE_TYPE else None
-    selected_wb_id = marketplace_id if marketplace_type in WB_MARKETPLACE_TYPES else None
+    selected_wb_id = marketplace_id if marketplace_type == WB_MARKETPLACE_TYPE else None
     update_ozon = not marketplace_missing and (marketplace_id is None or marketplace_type == OZON_MARKETPLACE_TYPE)
     update_yandex = not marketplace_missing and (marketplace_id is None or marketplace_type == YANDEX_MARKETPLACE_TYPE)
-    update_wb = not marketplace_missing and (marketplace_id is None or marketplace_type in WB_MARKETPLACE_TYPES)
+    update_wb = not marketplace_missing and (marketplace_id is None or marketplace_type == WB_MARKETPLACE_TYPE)
 
     try:
         if marketplace_missing:
             pass
-        elif marketplace_id is not None and marketplace_type not in (OZON_MARKETPLACE_TYPE, YANDEX_MARKETPLACE_TYPE, *WB_MARKETPLACE_TYPES):
+        elif marketplace_id is not None and marketplace_type not in (OZON_MARKETPLACE_TYPE, YANDEX_MARKETPLACE_TYPE, WB_MARKETPLACE_TYPE):
             result.skipped += 1
             result.messages.append(f"«{marketplace.name}»: обновление для этого типа магазина не поддерживается.")
         else:
             if update_ozon:
-                _merge_result(result, import_ozon_data(selected_ozon_id))
-                _merge_result(result, import_ozon_stock_service(selected_ozon_id))
+                if do_commissions:
+                    _merge_result(result, import_ozon_data(selected_ozon_id))
+                if do_stocks:
+                    _merge_result(result, import_ozon_stock_service(selected_ozon_id))
             if update_yandex:
-                _merge_result(result, import_yandex_data(selected_yandex_id))
-                _merge_result(result, import_yandex_stock(selected_yandex_id))
+                if do_commissions:
+                    _merge_result(result, import_yandex_data(selected_yandex_id))
+                if do_stocks:
+                    _merge_result(result, import_yandex_stock(selected_yandex_id))
             if update_wb:
-                _merge_result(result, import_wb_data(selected_wb_id))
-                _merge_result(result, import_wb_stock(selected_wb_id))
+                if do_commissions:
+                    _merge_result(result, import_wb_data(selected_wb_id))
+                if do_stocks:
+                    _merge_result(result, import_wb_stock(selected_wb_id))
     except Exception as error:
         # Гарантируем показ сообщения и PRG, даже если шаг магазина упал неожиданно.
         db.session.rollback()
@@ -248,8 +259,10 @@ def import_marketplace() -> Response:
     )
     flash(result.summary(), "error" if has_problems or not any_updated else "success")
 
-    # PRG сохраняет текущие фильтры, страницу и вкладку; marketplace_id обновляется выбранным магазином.
+    # PRG сохраняет текущие фильтры/вкладку; `update`,`update_marketplace_id`,`Фильтр` не протаскиваем; `marketplace_id`-фильтр не перезаписываем.
     redirect_args = request.args.to_dict()
+    redirect_args.pop("update", None)
+    redirect_args.pop("update_marketplace_id", None)
     tab = request.form.get("tab", request.args.get("tab", "prices")).strip() or "prices"
     redirect_args["tab"] = tab
 
@@ -260,9 +273,6 @@ def import_marketplace() -> Response:
     redirect_args.pop("marketplace_status", None)
     if marketplace_status:
         redirect_args["marketplace_status"] = marketplace_status
-
-    if marketplace_id is not None:
-        redirect_args["marketplace_id"] = marketplace_id
 
     return redirect(url_for("catalog.products_list", **redirect_args))
 
@@ -513,7 +523,7 @@ def _marketplace_settings_tab(marketplace_type: str | None) -> str:
         return "ozon"
     if marketplace_type == YANDEX_MARKETPLACE_TYPE:
         return "yandex"
-    if marketplace_type in WB_MARKETPLACE_TYPES:
+    if marketplace_type == WB_MARKETPLACE_TYPE:
         return "wb"
     return ""
 

@@ -1,7 +1,14 @@
 {% extends "structure/admin_base.html" %}
-{% block title %}Группа — {{ config.APP_NAME }}{% endblock %}
+{% block title %}
+    {% if group %} Редактирование группы: {{ group.name }}
+    {% else %} Создание группы {% endif %} — {{ config.APP_NAME }}
+{% endblock %}
 {% block admin_content %}
-    <h2>{{ 'Редактирование группы' if group else 'Создание группы' }}</h2>
+    <h2>
+        {% if group %} Редактирование группы: {{ group.name }}
+        {% else %} Создание группы
+        {% endif %}
+    </h2>
 
     <form method="POST">
         {{ form.hidden_tag() }}

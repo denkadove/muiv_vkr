@@ -20,14 +20,14 @@
                 </thead>
                 <tbody>
                     {% for report in reports %}
-                    <tr>
+                    <tr class="{{ 'is-missing' if report.id in missing_ids }}">
                         <td>{{ report.id }}</td>
                         <td>{{ report.name }}</td>
                         <td>{{ report.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
-                        <td>{{ report.status }}</td>
+                        <td class="status-cell">{% if report.id in missing_ids %}<span class="status-deleted">удален</span>{% else %}{{ report.status }}{% endif %}</td>
                         <td>
                             <div class="table-actions">
-                                {% if report.status == 'ready' and report.file_path %}
+                                {% if report.status == 'ready' and report.file_path and report.id not in missing_ids %}
                                 <a class="btn btn-secondary btn-sm" href="{{ url_for('reports.report_download', report_id=report.id) }}">Скачать</a>
                                 {% endif %}
                                 <form class="js-confirm" method="POST" action="{{ url_for('reports.report_delete', report_id=report.id) }}" data-confirm="Удалить отчёт?" data-confirm-btn="Удалить">

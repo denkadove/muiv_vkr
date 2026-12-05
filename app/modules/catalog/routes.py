@@ -46,6 +46,7 @@ from app.modules.catalog.services import (
     update_category,
     update_marketplace,
     update_primitive,
+    update_prices_from_report,
     update_product,
 )
 from app.modules.settings.services import get_setting
@@ -308,6 +309,45 @@ def import_ozon_stock() -> Response:
     if marketplace_id is not None:
         args["marketplace_id"] = marketplace_id
     return redirect(url_for("catalog.products_list", **args))
+
+
+
+
+@catalog_bp.route("/products/update-prices", methods=["POST"])
+@manager_required
+def update_prices() -> Response:
+    """Обновляет цены товаров из отчёта xlsx (колонка «новая цена» per-marketplace); аргументы нет; `Response`; PRG.
+
+    Только наша сторона (`Product.price_*`); маркетплейсы не трогаем; частичное применение; ошибки во flash.
+    """
+    redirect_args = request.args.to_dict()
+    target = url_for("catalog.products_list", **redirect_args)
+
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        flash("Файл не выбран.", "error")
+        return redirect(target)
+
+    try:
+        result = update_prices_from_report(file.stream, file.filename)
+    except Exception as error:
+        db.session.rollback()
+        flash(f"Ошибка обновления цен: {error}", "error")
+        return redirect(target)
+
+    if result.updated:
+        flash(f"Обновлено товаров: {result.updated}. Пропущено: {result.skipped}.", "success")
+    else:
+        flash(f"Не обновлено ни одного товара. Пропущено: {result.skipped}.", "warning")
+
+    # Сообщения об ошибках (с ограничением количества во flash).
+    max_shown = 20
+    for message in result.errors[:max_shown]:
+        flash(message, "error")
+    if len(result.errors) > max_shown:
+        flash(f"…и ещё ошибок: {len(result.errors) - max_shown}.", "error")
+
+    return redirect(target)
 
 
 @catalog_bp.route("/products/create", methods=["GET", "POST"])

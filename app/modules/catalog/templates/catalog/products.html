@@ -19,6 +19,11 @@
                 </select>
                 <button type="submit" class="btn btn-secondary btn-sm">Обновить</button>
             </form>
+            <form method="POST" action="{{ url_for('catalog.update_prices', **form_args) }}" enctype="multipart/form-data" class="product-price-update-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="file" name="file" accept=".xlsx" id="price-update-file" class="price-update-file-input" hidden onchange="this.form.submit()" />
+                <button type="button" class="btn btn-secondary btn-sm" id="price-update-btn" onclick="document.getElementById('price-update-file').click()">Обновить цены</button>
+            </form>
             <a class="btn btn-primary" href="{{ url_for('catalog.product_create') }}">Создать товар</a>
         </div>
     </div>
@@ -56,6 +61,7 @@
             <option value="o" {% if marketplace_status == 'o' %}selected{% endif %}>На модерации</option>
             <option value="x" {% if marketplace_status == 'x' %}selected{% endif %}>Не размещён</option>
             <option value="N" {% if marketplace_status == 'N' %}selected{% endif %}>Снят</option>
+            <option value="p" {% if marketplace_status == 'p' %}selected{% endif %}>В плане</option>
         </select>
         {% endif %}
         {% if tab == 'stock' %}

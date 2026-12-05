@@ -274,7 +274,7 @@ def seed(xlsx_path: str) -> None:
                     if status is None:
                         status = "x"
                     status = str(status).strip()
-                    if status not in ("N", "o", "v", "x"):
+                    if status not in ("N", "o", "v", "x", "p"):
                         status = "x"
                     shop = shops[short_name]
                     link = ProductMarketplace(

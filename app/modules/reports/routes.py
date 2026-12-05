@@ -14,18 +14,23 @@ from flask_login import current_user
 
 from app.extensions import db
 from app.modules.auth.decorators import manager_required
-from app.modules.catalog.models import Category, Marketplace
+from app.modules.catalog.models import Category
 from app.modules.reports import reports_bp
 from app.modules.reports.forms import ReportForm
 from app.modules.reports.models import Report
 from app.modules.reports.registry import REPORTS
-from app.modules.reports.services import generate_catalog_report
+from app.modules.reports.services import REPORTS_DIR, generate_catalog_report
+
+
+def _has_file(report) -> bool:
+    """Проверяет наличие файла отчёта на диске; `report: Report`; возвращает `bool`."""
+    return bool(report.file_path) and os.path.exists(report.file_path)
 
 
 @reports_bp.route("")
 @manager_required
 def reports_list():
-    """Список сгенерированных отчётов."""
+    """Список сгенерированных отчётов; отчёты без файла помечаются как удалённые."""
     page = request.args.get("page", 1, type=int)
     per_page = 20
     pagination = (
@@ -34,10 +39,13 @@ def reports_list():
         .paginate(page=page, per_page=per_page, error_out=False)
     )
     reports = pagination.items
+    # id отчётов, у которых нет файла на диске
+    missing_ids = {report.id for report in reports if not _has_file(report)}
     return render_template(
         "reports/list.html",
         reports=reports,
         pagination=pagination,
+        missing_ids=missing_ids,
     )
 
 
@@ -50,40 +58,33 @@ def report_create():
     form.category_id.choices = [(0, "Все категории")] + [
         (c.id, c.name) for c in Category.query.order_by(Category.name).all()
     ]
-    form.marketplace_id.choices = [(0, "Все магазины")] + [
-        (m.id, m.short_name or m.name) for m in Marketplace.query.order_by(Marketplace.name).all()
-    ]
-
     if form.validate_on_submit():
         report_key = form.report_key.data
         category_id = form.category_id.data or None
-        marketplace_id = form.marketplace_id.data or None
         if category_id == 0:
             category_id = None
-        if marketplace_id == 0:
-            marketplace_id = None
 
         report_def = next((r for r in REPORTS if r.key == report_key), None)
         if report_def is None:
             flash("Отчёт не найден.", "error")
             return redirect(url_for("reports.report_create"))
 
-        filters = {"category_id": category_id, "marketplace_id": marketplace_id}
+        filters = {"category_id": category_id}
         try:
             file_path = report_def.generator(filters)
         except Exception as error:
             flash(f"Ошибка генерации: {error}", "error")
             return redirect(url_for("reports.report_create"))
 
-        # Проверяем, что отчёт не пустой
+        # Проверяем, что отчёт не пустой; считаем строки по всем листам
         from openpyxl import load_workbook
 
         wb = load_workbook(file_path)
-        ws = wb.active
-        if ws.max_row <= 1:
+        total_rows = sum(max(ws.max_row - 1, 0) for ws in wb.worksheets)
+        if total_rows <= 0:
             flash("Отчёт сгенерирован, но по выбранным фильтрам товары не найдены.", "warning")
         else:
-            flash(f"Отчёт сгенерирован ({ws.max_row - 1} товаров).", "success")
+            flash(f"Отчёт сгенерирован ({total_rows} товаров).", "success")
 
         report = Report(
             name=report_def.title,
@@ -115,15 +116,35 @@ def report_download(report_id):
     return send_file(report.file_path, as_attachment=True)
 
 
+def _is_inside_reports_dir(path: str) -> bool:
+    """Проверяет, что путь внутри каталога отчётов; `path: str`; возвращает `bool`."""
+    reports_root = os.path.abspath(REPORTS_DIR)
+    target = os.path.abspath(path)
+    try:
+        return os.path.commonpath([reports_root, target]) == reports_root
+    except ValueError:
+        return False
+
+
 @reports_bp.route("/<int:report_id>/delete", methods=["POST"])
 @manager_required
 def report_delete(report_id):
-    """Мягкое удаление отчёта."""
+    """Полностью удаляет отчёт и его файл с диска; `report_id: int`; возвращает `Response`; commit-first + best-effort."""
     report = db.session.get(Report, report_id)
     if report is None:
         flash("Отчёт не найден.", "error")
         return redirect(url_for("reports.reports_list"))
-    report.active = False
+
+    file_path = report.file_path
+    db.session.delete(report)
     db.session.commit()
+
+    # Удаляем файл только после успешного commit; внутри instance/reports; ошибки не откатывают БД.
+    if file_path and _is_inside_reports_dir(file_path) and os.path.exists(file_path):
+        try:
+            os.remove(file_path)
+        except OSError:
+            flash("Отчёт удалён, но файл не удалён с диска.", "warning")
+
     flash("Отчёт удалён.", "success")
     return redirect(url_for("reports.reports_list"))

@@ -1113,3 +1113,12 @@ datalist option {
         max-width: 100%;
     }
 }
+
+/* Отчёт без файла на диске: текст серым, статус «удален» красным. */
+.data-table tr.is-missing td {
+    color: #9aa3ad;
+}
+.data-table tr.is-missing .status-deleted {
+    color: var(--color-error);
+    font-weight: 600;
+}

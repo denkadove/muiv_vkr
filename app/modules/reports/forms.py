@@ -10,5 +10,4 @@ class ReportForm(FlaskForm):
 
     report_key = SelectField("Отчёт", choices=[], validators=[])
     category_id = SelectField("Категория", coerce=int, choices=[], validators=[Optional()])
-    marketplace_id = SelectField("Магазин", coerce=int, choices=[], validators=[Optional()])
     submit = SubmitField("Сгенерировать")

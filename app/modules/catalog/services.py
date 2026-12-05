@@ -5,12 +5,17 @@ import urllib.parse
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import request
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.modules.catalog.forms import CategoryForm, MarketplaceForm, ProductForm
+from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
+from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPES
+from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.settings.constants import DEFAULT_CATEGORY_NAME
 from app.modules.catalog.models import (
     Category,
@@ -62,6 +67,18 @@ IMPORT_LINK_FIELDS = (
     "ozon_fbs_stock",
 ) + YANDEX_LINK_FIELDS + WB_LINK_FIELDS
 
+STOCK_FEED_FIELDS = (
+    "remainder_ism_spb_tp_73",
+    "remainder_ism_spb_tp_reserve_73",
+    "remainder_msk_salarevo_278",
+    "remainder_msk_salarevo_reserve_278",
+    "remainder_osha_spb_tp_305",
+    "remainder_osha_spb_tp_reserve_305",
+    "remainder_svh_179",
+    "remainder_svh_reserve_179",
+    "remainder_bsho_spb_tp_2",
+    "remainder_bsho_spb_tp_reserve_2",
+)
 
 def _upload_dir() -> str:
     """Возвращает директорию загрузок товара (создаёт её при необходимости)."""
@@ -506,19 +523,6 @@ PRICE_FEED_FIELDS = {
     "price_004_rub": _to_float,
     "price_004_usd": _to_float,
 }
-STOCK_FEED_FIELDS = (
-    "remainder_ism_spb_tp_73",
-    "remainder_ism_spb_tp_reserve_73",
-    "remainder_msk_salarevo_278",
-    "remainder_msk_salarevo_reserve_278",
-    "remainder_osha_spb_tp_305",
-    "remainder_osha_spb_tp_reserve_305",
-    "remainder_svh_179",
-    "remainder_svh_reserve_179",
-    "remainder_bsho_spb_tp_2",
-    "remainder_bsho_spb_tp_reserve_2",
-)
-
 
 def _download_feed(feed_url: str, file_path: str) -> None:
     """Скачивает фид с ограничением размера и таймаутом."""
@@ -607,3 +611,184 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
 
     db.session.commit()
     return created, updated, file_path
+
+
+@dataclass
+class PriceUpdateResult:
+    """Результат обновления цен из отчёта."""
+
+    updated: int = 0
+    skipped: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+# Колонки отчёта «Выгрузка каталога» (1-based). marketplace-id скрытый col2.
+_COL_PRODUCT_ID = 1
+_COL_MARKETPLACE_ID = 2
+_COL_KB = 3
+_COL_NEW_PRICE = 15
+
+# Поле цены на Product по типу магазина (как price_for_marketplace).
+def _price_field(marketplace_type: str) -> str | None:
+    """Поле цены Product по типу магазина; `marketplace_type: str`; возвращает `str | None`."""
+    if marketplace_type == OZON_MARKETPLACE_TYPE:
+        return "price_ozon"
+    if marketplace_type == YANDEX_MARKETPLACE_TYPE:
+        return "price_yandex"
+    if marketplace_type in WB_MARKETPLACE_TYPES:
+        return "price_wb"
+    return None
+
+
+def _cell_str(value) -> str:
+    """Нормализует значение ячейки в строку; `value`; возвращает `str`."""
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _cell_int(value) -> int | None:
+    """Парсит int из ячейки; `value`; возвращает `int | None`."""
+    text = _cell_str(value)
+    if not text:
+        return None
+    try:
+        return int(Decimal(text.replace(",", ".")))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def _parse_new_price(value) -> Decimal | None:
+    """Парсит «новая цена»; `value`; возвращает `Decimal | None`; невалидное -> `ValueError`."""
+    text = _cell_str(value)
+    if not text:
+        return None
+    # Суммы из Excel не должны содержать текст вроде «Ошибка 0».
+    normalized = text.replace("\u00a0", "").replace(" ", "").replace(",", ".")
+    try:
+        price = Decimal(normalized)
+    except InvalidOperation as error:
+        raise ValueError(f"не число: {text!r}") from error
+    if not price.is_finite():
+        raise ValueError(f"не конечное число: {text!r}")
+    if price < 0:
+        raise ValueError(f"отрицательная цена: {text!r}")
+    return price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _find_product(product_id: int | None, kb: str) -> Product | None:
+    """Находит товар по id, иначе по kb=SKU; `product_id`, `kb`; возвращает `Product | None`."""
+    if product_id is not None:
+        product = db.session.get(Product, product_id)
+        if product is not None:
+            return product
+    if kb:
+        return Product.query.filter(Product.sku == kb).first()
+    return None
+
+
+def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
+    """Обновляет цены товаров из отчёта xlsx; `stream`, `filename`; `PriceUpdateResult`; `ValueError`"""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    result = PriceUpdateResult()
+
+    if filename and not filename.lower().endswith(".xlsx"):
+        raise ValueError("Поддерживается только файл .xlsx.")
+
+    data = stream.read()
+    workbook = load_workbook(BytesIO(data), data_only=True, read_only=True)
+
+    # proposals[(product_id, price_field)] = (value, marketplace_name, sheet, row); для конфликтов.
+    proposals: dict[tuple[int, str], tuple[Decimal, str, str, int]] = {}
+    conflicts: set[tuple[int, str]] = set()
+
+    for ws in workbook.worksheets:
+        rows = ws.iter_rows(values_only=True)
+        try:
+            header = next(rows)
+        except StopIteration:
+            continue
+        header = [_cell_str(cell) for cell in header]
+        # «новая цена» hardcode col15 (index14); пропускаем листы без нужной структуры.
+        if len(header) < _COL_NEW_PRICE:
+            continue
+        # per-sheet: дубли товара — брать нижний (последний). Собираем последние по товару.
+        sheet_last: dict[tuple[int, str], tuple[Decimal, str, int]] = {}
+        for row_idx, row in enumerate(rows, start=2):
+            if row is None:
+                continue
+            def cell(col_1based: int):
+                """Достаёт ячейку по 1-based индексу; `col_1based`; возвращает значение или `None`."""
+                idx = col_1based - 1
+                return row[idx] if idx < len(row) else None
+
+            new_price_raw = cell(_COL_NEW_PRICE)
+            if not _cell_str(new_price_raw):
+                result.skipped += 1
+                continue
+
+            try:
+                new_price = _parse_new_price(new_price_raw)
+            except ValueError as error:
+                result.errors.append(f"лист «{ws.title}», строка {row_idx}: {error}")
+                continue
+            if new_price is None:
+                result.skipped += 1
+                continue
+
+            marketplace_id = _cell_int(cell(_COL_MARKETPLACE_ID))
+            marketplace = db.session.get(Marketplace, marketplace_id) if marketplace_id is not None else None
+            if marketplace is None:
+                result.errors.append(f"лист «{ws.title}», строка {row_idx}: магазин id={marketplace_id!r} не найден")
+                continue
+            price_field = _price_field(marketplace.marketplace_type)
+            if price_field is None:
+                result.errors.append(f"лист «{ws.title}», строка {row_idx}: тип магазина «{marketplace.marketplace_type}» не поддерживается")
+                continue
+
+            product_id = _cell_int(cell(_COL_PRODUCT_ID))
+            kb = _cell_str(cell(_COL_KB))
+            product = _find_product(product_id, kb)
+            if product is None:
+                result.errors.append(f"лист «{ws.title}», строка {row_idx}: товар id={product_id!r}/kb={kb!r} не найден")
+                continue
+
+            # последний (нижний) дубль на листе побеждает
+            sheet_key = (product.id, price_field)
+            sheet_last[sheet_key] = (new_price, marketplace.name, row_idx)
+
+        # собрать предложения листа в общие proposals с детекцией конфликтов
+        for (product_id, price_field), (new_price, mp_name, row_idx) in sheet_last.items():
+            key = (product_id, price_field)
+            if key in proposals and proposals[key][0] != new_price:
+                conflicts.add(key)
+            proposals[key] = (new_price, mp_name, ws.title, row_idx)
+
+    workbook.close()
+
+    # конфликтующие ключи не применяем
+    for key in sorted(conflicts):
+        product_id, price_field = key
+        result.errors.append(
+            f"конфликт: товар id={product_id}, поле {price_field} — разные значения на разных листах, не применено"
+        )
+
+    # частично применить все валидные + неконфликтные
+    applied_any = False
+    for key in sorted(proposals):
+        if key in conflicts:
+            continue
+        product_id, price_field = key
+        product = db.session.get(Product, product_id)
+        if product is None:
+            continue
+        setattr(product, price_field, proposals[key][0])
+        applied_any = True
+        result.updated += 1
+
+    if applied_any:
+        db.session.commit()
+    return result

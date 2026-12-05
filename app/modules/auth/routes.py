@@ -1,8 +1,9 @@
 """Маршруты аутентификации: вход, выход, регистрация."""
 
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
-from flask import Response, flash, redirect, render_template, session, url_for
+from flask import Response, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_user, logout_user
 
 from app.extensions import bcrypt, db, mail
@@ -10,6 +11,24 @@ from app.modules.auth import auth_bp
 from app.modules.auth.forms import LoginForm, RegisterForm
 from app.modules.auth.models import PasswordResetToken, User
 from app.modules.auth.services import create_user
+from app.modules.settings.constants import ADMIN_GROUP_ID, MANAGER_GROUP_ID
+
+
+def _is_safe_next(target: str) -> bool:
+    """Проверяет, что `next` — безопасный локальный путь (без open-redirect); `target: str`; возвращает `bool`."""
+    if not target:
+        return False
+    # отклоняем переносы строк и обратные слеши
+    if any(char in target for char in ("\r", "\n", "\\")):
+        return False
+    # на исходной строке: начинается с одного "/", не "//", не "///..."
+    if not target.startswith("/") or target.startswith("//"):
+        return False
+    parts = urlsplit(target)
+    # только локальный путь: без scheme, без netloc
+    if parts.scheme or parts.netloc:
+        return False
+    return True
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -32,6 +51,13 @@ def login() -> Response | str:
             user.last_visit = datetime.now(timezone.utc)
             db.session.commit()
             flash(f"Добро пожаловать, {user.username}!", "success")
+            # `next` имеет приоритет, но только безопасный локальный путь (без open-redirect).
+            next_url = request.args.get("next") or request.form.get("next")
+            if next_url and _is_safe_next(next_url):
+                return redirect(next_url)
+            # админ/менеджер -> админка (/admin/products); пользователь -> главная
+            if user.group_id in (ADMIN_GROUP_ID, MANAGER_GROUP_ID):
+                return redirect(url_for("catalog.products_list"))
             return redirect(url_for("index"))
         else:
             flash("Неверный логин или пароль.", "error")

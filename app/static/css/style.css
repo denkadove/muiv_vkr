@@ -1205,3 +1205,78 @@ datalist option {
         padding: 1.25rem 0 1rem;
     }
 }
+
+/* Ссылка на политику конфиденциальности в футере и формах. */
+.site-footer__link {
+    margin-left: 0.75rem;
+}
+.checkbox-link {
+    display: inline-block;
+    margin-top: 0.35rem;
+    font-size: 0.9rem;
+}
+
+/* Политика конфиденциальности: без рамок, «портянка» текста как договор. */
+.privacy-section {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 1rem 0;
+}
+
+/* FAQ на нативных <details>/<summary>. */
+.faq-item {
+    border: none;
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.75rem 0;
+}
+.faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.faq-item p {
+    margin: 0.5rem 0 0;
+}
+
+/* История изменений: лог действий, новые сверху, свежая запись выделена. */
+.changelog {
+    list-style: none;
+    margin: 1.5rem 0 0;
+    padding: 0;
+}
+.changelog-entry {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.changelog-entry--latest {
+    border: 1px solid var(--color-accent);
+    border-radius: 10px;
+    padding: 1rem;
+    background: var(--color-accent-soft, transparent);
+}
+.changelog-date {
+    flex: 0 0 auto;
+    min-width: 6.5rem;
+    font-weight: 600;
+    color: var(--color-muted);
+}
+.changelog-entry--latest .changelog-date {
+    color: var(--color-accent);
+}
+.changelog-body h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+}
+.changelog-body ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.1rem;
+}
+
+@media (max-width: 600px) {
+    .changelog-entry {
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+}

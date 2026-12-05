@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}История изменений — {{ config.APP_NAME }}{% endblock %}
+{% block content %}
+    <!-- Лог действий из контента: дата + добавленный функционал; новые сверху; первая запись выделена. -->
+    <h1>История изменений</h1>
+    <p>Лог действий по реально добавленному функционалу. Новые записи сверху.</p>
+
+    <ol class="changelog">
+        {% for material in materials %}
+        <li class="changelog-entry {{ 'changelog-entry--latest' if loop.first }}">
+            <time class="changelog-date" datetime="{{ material.created_at.strftime('%Y-%m-%d') }}">{{ material.created_at.strftime('%d.%m.%Y') }}</time>
+            <div class="changelog-body">
+                <h2>{{ material.title }}</h2>
+                {{ material.body | safe }}
+            </div>
+        </li>
+        {% else %}
+        <li class="changelog-entry">Пока нет записей.</li>
+        {% endfor %}
+    </ol>
+{% endblock %}

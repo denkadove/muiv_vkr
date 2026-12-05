@@ -42,9 +42,13 @@ def build_breadcrumbs():
     parts = path.split("/") if path else []
 
     public_names = {
-        "about": "О проекте",
         "products": "Товары",
         "feedback": "Обратная связь",
+        "faq": "FAQ",
+        "docs": "Справка",
+        "changelog": "История изменений",
+        "privacy": "Политика конфиденциальности",
+        "terms": "Пользовательское соглашение",
     }
     if path in public_names:
         breadcrumbs.append({"name": public_names[path], "url": None})
@@ -52,23 +56,35 @@ def build_breadcrumbs():
 
     # /admin/users/123/edit -> ['admin', 'users', '123', 'edit']
     # расширение с собственным префиксом -> ['reports', '123', 'edit']
+    # вложенное расширение -> ['admin', 'content', 'materials', '1', 'edit']
     offset = 1 if parts and parts[0] == "admin" else 0
-    meta = sections.get(parts[offset]) if len(parts) > offset else None
 
+    section = None
+    section_index = offset
+    meta = sections.get(parts[offset]) if len(parts) > offset else None
     if meta is not None:
+        section = parts[offset]
+    if meta is None and len(parts) > offset + 1:
+        # вложенный префикс расширения `/admin/<ext>/<section>`
+        section = parts[offset + 1]
+        section_index = offset + 1
+        meta = sections.get(section)
+
+    if meta is not None and section is not None:
         breadcrumbs.append({
             "name": meta.name,
             "url": url_for(meta.endpoint) if _endpoint_exists(meta.endpoint) else None,
         })
 
-        if len(parts) > offset + 1:
-            action = parts[offset + 1]
+        action_index = section_index + 1
+        if len(parts) > action_index:
+            action = parts[action_index]
             if action == "create":
                 breadcrumbs.append({"name": f"Создание {meta.singular}", "url": None})
             elif action.isdigit():
-                name = _get_object_name(parts[offset], int(action))
+                name = _get_object_name(section, int(action))
                 # '/admin/products/1/edit' -> показываем «Редактирование ...: имя»
-                if len(parts) > offset + 2 and parts[offset + 2] == "edit":
+                if len(parts) > action_index + 1 and parts[action_index + 1] == "edit":
                     name = f"Редактирование {meta.singular}: {name}"
                 breadcrumbs.append({"name": name, "url": None})
 

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ material.title if material else config.APP_NAME }} — {{ config.APP_NAME }}{% endblock %}
+{% block content %}
+    {% if material %}
+    <h1>{{ material.title }}</h1>
+    {{ material.body | safe }}
+    {% else %}
+    <p>Страница не найдена.</p>
+    {% endif %}
+{% endblock %}

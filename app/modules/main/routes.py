@@ -8,6 +8,24 @@ from app.modules.settings.constants import ADMIN_GROUP_ID
 
 from app.modules.catalog.models import Product
 
+CHANGELOG_CATEGORY = "Обновление функционала"
+INFO_CATEGORY = "Информация"
+
+
+def _render_info_page(slug: str):
+    """Рендерит инфо-страницу из контента; `slug: str`; возвращает `str`."""
+    from app.modules.content.models import ContentCategory, ContentMaterial
+
+    material = (
+        ContentMaterial.query
+        .join(ContentCategory, ContentMaterial.category_id == ContentCategory.id)
+        .filter(ContentMaterial.active.is_(True))
+        .filter(ContentMaterial.slug == slug)
+        .filter(ContentCategory.name == INFO_CATEGORY)
+        .first()
+    )
+    return render_template("page.html", material=material)
+
 
 def register_routes(app: Flask) -> None:
     """Регистрирует маршруты и обработчики ошибок основной части; `app: Flask`; возвращает `None`."""
@@ -24,13 +42,43 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/")
     def index() -> str:
-        """Отдаёт главную страницу; аргументы нет; возвращает `str`."""
-        return render_template("index.html")
+        """Отдаёт главную страницу из контента; аргументы нет; возвращает `str`."""
+        return _render_info_page("index")
 
-    @app.route("/about")
-    def about() -> str:
-        """Отдаёт страницу «О проекте»; аргументы нет; возвращает `str`."""
-        return render_template("about.html")
+    @app.route("/privacy")
+    def privacy() -> str:
+        """Отдаёт «Политика конфиденциальности» из контента; аргументы нет; возвращает `str`."""
+        return _render_info_page("privacy")
+
+    @app.route("/terms")
+    def terms() -> str:
+        """Отдаёт «Пользовательское соглашение» из контента; аргументы нет; возвращает `str`."""
+        return _render_info_page("terms")
+
+    @app.route("/faq")
+    def faq() -> str:
+        """Отдаёт страницу FAQ из контента; аргументы нет; возвращает `str`."""
+        return _render_info_page("faq")
+
+    @app.route("/docs")
+    def docs() -> str:
+        """Отдаёт страницу «Справка» из контента; аргументы нет; возвращает `str`."""
+        return _render_info_page("docs")
+
+    @app.route("/changelog")
+    def changelog() -> str:
+        """Отдаёт «История изменений» из контента; аргументы нет; возвращает `str`."""
+        from app.modules.content.models import ContentCategory, ContentMaterial
+
+        materials = (
+            ContentMaterial.query
+            .join(ContentCategory, ContentMaterial.category_id == ContentCategory.id)
+            .filter(ContentMaterial.active.is_(True))
+            .filter(ContentCategory.name == CHANGELOG_CATEGORY)
+            .order_by(ContentMaterial.created_at.desc(), ContentMaterial.id.desc())
+            .all()
+        )
+        return render_template("changelog.html", materials=materials)
 
     @app.route("/products")
     def products_public() -> str:

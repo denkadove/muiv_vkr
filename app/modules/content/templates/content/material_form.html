@@ -1,0 +1,35 @@
+{% extends "structure/admin_base.html" %}
+{% block title %}{{ 'Править материал' if material else 'Новый материал' }} — {{ config.APP_NAME }}{% endblock %}
+{% block admin_content %}
+    <h2>{{ 'Править материал' if material else 'Новый материал' }}</h2>
+    <form method="POST" class="auth-form">
+        {{ form.hidden_tag() }}
+        <div class="form-group">
+            {{ form.title.label(class="form-label") }} {{ form.title(class="form-control") }}
+            {% if form.title.errors %}
+            <div class="error">{% for error in form.title.errors %}<span>{{ error }}</span>{% endfor %}</div>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            {{ form.slug.label(class="form-label") }} {{ form.slug(class="form-control") }}
+        </div>
+        <div class="form-group">
+            {{ form.body.label(class="form-label") }} {{ form.body(class="form-control", rows="8") }}
+        </div>
+        <div class="form-group">
+            {{ form.author.label(class="form-label") }} {{ form.author(class="form-control") }}
+        </div>
+        <div class="form-group">
+            {{ form.category_id.label(class="form-label") }} {{ form.category_id(class="form-control") }}
+        </div>
+        <div class="form-group">
+            <div class="checkbox-field">
+                {{ form.active(class="checkbox-input") }}
+                <label for="{{ form.active.id }}" class="checkbox-label">{{ form.active.label.text }}</label>
+            </div>
+        </div>
+        <div class="form-group">
+            {{ form.submit(class="btn btn-primary") }}
+        </div>
+    </form>
+{% endblock %}

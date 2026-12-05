@@ -21,11 +21,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="type">Тип обращения</label>
-                    <select id="type" name="type" class="form-control" required>
-                        <option value="question">Вопрос</option>
-                        <option value="suggestion">Предложение</option>
-                        <option value="bug">Сообщить об ошибке</option>
-                    </select>
+                    {{ form.type(class="form-control", required=true) }}
                 </div>
                 {% if captcha_question %}
                 <div class="form-group">
@@ -36,7 +32,7 @@
                 <div class="form-group">
                     <label class="checkbox-field">
                         <input type="checkbox" name="agree" value="1" class="checkbox-input" required />
-                        <span class="checkbox-label">Согласен с <a href="#">политикой конфиденциальности</a></span>
+                        <span class="checkbox-label">Согласен с обработкой <a class="checkbox-link" href="{{ url_for('privacy') }}">персональных данных</a>.</span>
                     </label>
                 </div>
                 <button type="submit" class="btn btn-primary">Отправить</button>

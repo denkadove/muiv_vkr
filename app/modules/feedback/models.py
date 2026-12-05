@@ -32,6 +32,7 @@ class Feedback(db.Model):
         ("question", "Вопрос"),
         ("suggestion", "Предложение"),
         ("bug", "Сообщить об ошибке"),
+        ("service", "Заявка на интеграцию"),
     ]
 
     STATUSES = [

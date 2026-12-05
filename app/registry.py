@@ -133,6 +133,36 @@ ADMIN_EXTENSIONS: tuple[AdminExtension, ...] = (
         models=("app.modules.reports.models",),
     ),
     AdminExtension(
+        key="content",
+        title="Контент",
+        blueprint_path="app.modules.content:content_bp",
+        menu=(MenuSection("Контент", (
+            MenuItem("Материалы", "content.materials_list", (
+                "content.materials_list",
+                "content.material_create",
+                "content.material_edit",
+                "content.material_delete",
+            )),
+            MenuItem("Категории", "content.categories_list", (
+                "content.categories_list",
+                "content.category_create",
+                "content.category_edit",
+                "content.category_delete",
+            )),
+        )),),
+        breadcrumbs={
+            "materials": BreadcrumbSection(
+                "Материалы", "материала", "content.materials_list",
+                "app.modules.content.models.ContentMaterial", "title",
+            ),
+            "categories": BreadcrumbSection(
+                "Категории", "категории", "content.categories_list",
+                "app.modules.content.models.ContentCategory",
+            ),
+        },
+        models=("app.modules.content.models",),
+    ),
+    AdminExtension(
         key="catalog",
         title="Каталог",
         blueprint_path="app.modules.catalog:catalog_bp",

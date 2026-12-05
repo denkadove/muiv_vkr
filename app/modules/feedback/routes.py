@@ -38,7 +38,7 @@ def _generate_captcha() -> tuple[str, int]:
 @feedback_bp.route("/feedback", methods=["GET"])
 def feedback_page() -> str:
     """Страница с формой обратной связи."""
-    return render_template("feedback.html")
+    return render_template("feedback.html", form=FeedbackForm())
 
 
 @feedback_bp.route("/feedback", methods=["POST"])

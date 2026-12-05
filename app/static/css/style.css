@@ -737,6 +737,59 @@ form {
     white-space: nowrap;
 }
 
+/* На вкладке «Цены» ограниченные колонки отдают оставшееся место названию. */
+.prices-table {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.prices-table .col-name {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+}
+
+.prices-table .col-input {
+    width: auto;
+    min-width: max-content;
+    max-width: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    box-sizing: border-box;
+}
+
+.prices-table .col-price-sale,
+.prices-table .col-commission,
+.prices-table .col-markup {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.prices-table .col-price-sale,
+.prices-table .col-commission {
+    width: 270px;
+    max-width: 270px;
+}
+
+.prices-table .col-markup {
+    width: 165px;
+    max-width: 165px;
+}
+
+.prices-table .col-commission .error {
+    display: inline;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    max-width: none;
+    min-width: 0;
+}
+
 /* SKU: ширина до 20 символов, длинные значения переносятся. */
 .col-sku {
     width: 20ch;
@@ -744,6 +797,11 @@ form {
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+.prices-table .col-sku {
+    width: calc(20ch + 70px);
+    max-width: calc(20ch + 70px);
 }
 
 /* Название: ширина до 40 символов, длинные значения переносятся. */
@@ -864,6 +922,23 @@ datalist option {
     text-align: right;
 }
 
+.prices-table th:last-child,
+.prices-table td:last-child {
+    max-width: 100%;
+    min-width: 0;
+    white-space: nowrap;
+    text-align: right;
+    box-sizing: border-box;
+}
+
+.prices-table td:last-child .table-actions {
+    max-width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
 /* Заголовок страницы с кнопками на одной строке */
 .page-header {
     display: flex;
@@ -876,6 +951,26 @@ datalist option {
 
 .page-header h2 {
     margin: 0;
+}
+
+.page-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+    max-width: 100%;
+}
+
+.product-import-form {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+.is-disabled {
+    color: var(--color-muted);
 }
 
 /* 9. Футер */
@@ -961,14 +1056,21 @@ datalist option {
 }
 
 .store-label {
-    display: block;
+    display: inline-block;
     font-size: 0.7rem;
     line-height: 1.2;
     color: var(--color-muted);
+    min-width: 45px;
+}
+
+.store-group .price-usd,
+.store-group .price-rub {
+    display: inline;
 }
 
 /* 9.2 Импорт и комиссии Ozon на вкладке «Цены» */
 .ozon-import-form {
+    flex-wrap: nowrap;
     margin-bottom: 12px;
 }
 

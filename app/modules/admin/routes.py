@@ -23,6 +23,7 @@ from app.modules.settings.constants import ADMIN_GROUP_ID
 @admin_bp.route("/users")
 @admin_required
 def users_list() -> str:
+    """Выводит список пользователей; аргументы нет; возвращает `str`."""
     q = request.args.get("q", "").strip()
     group_id = request.args.get("group_id", type=int)
     active = request.args.get("active")
@@ -45,6 +46,7 @@ def users_list() -> str:
 @admin_bp.route("/users/create", methods=["GET", "POST"])
 @admin_required
 def user_create() -> Response | str:
+    """Создаёт пользователя; аргументы нет; возвращает `Response | str`."""
     form = CreateUserForm()
     form.group_id.choices = [(g.id, g.name) for g in get_user_groups()]
     if form.validate_on_submit():
@@ -63,6 +65,7 @@ def user_create() -> Response | str:
 @admin_bp.route("/users/<int:user_id>/edit", methods=["GET", "POST"])
 @admin_required
 def user_edit(user_id: int) -> Response | str:
+    """Редактирует пользователя; `user_id: int`; возвращает `Response | str`."""
     user: User | None = db.session.get(User, user_id)
     if user is None:
         flash("Пользователь не найден.", "error")
@@ -86,6 +89,7 @@ def user_edit(user_id: int) -> Response | str:
 @admin_bp.route("/users/<int:user_id>/delete", methods=["POST"])
 @admin_required
 def user_delete(user_id: int) -> Response:
+    """Удаляет пользователя; `user_id: int`; возвращает `Response`."""
     try:
         delete_user(user_id, current_user.id)
     except (ValueError, LookupError) as error:
@@ -98,6 +102,7 @@ def user_delete(user_id: int) -> Response:
 @admin_bp.route("/users/<int:user_id>/impersonate", methods=["POST"])
 @admin_required
 def user_impersonate(user_id: int) -> Response:
+    """Входит от имени пользователя; `user_id: int`; возвращает `Response`."""
     if user_id == current_user.id:
         flash("Вы уже работаете от своего имени.", "error")
         return redirect(url_for("admin.users_list"))
@@ -124,6 +129,7 @@ def user_impersonate(user_id: int) -> Response:
 
 @admin_bp.route("/impersonate/stop", methods=["POST"])
 def impersonate_stop() -> Response:
+    """Завершает impersonation; аргументы нет; возвращает `Response`."""
     impersonator_id: int | None = session.get("impersonator_id")
     if impersonator_id is None:
         flash("Режим переключения не активен.", "error")
@@ -155,6 +161,7 @@ def impersonate_stop() -> Response:
 @admin_bp.route("/groups")
 @admin_required
 def groups_list() -> str:
+    """Выводит список групп; аргументы нет; возвращает `str`."""
     get_user_groups()  # создаёт группы по умолчанию при первом посещении
     q = request.args.get("q", "").strip()
     active = request.args.get("active")
@@ -177,6 +184,7 @@ def groups_list() -> str:
 @admin_bp.route("/groups/create", methods=["GET", "POST"])
 @admin_required
 def group_create() -> Response | str:
+    """Создаёт группу; аргументы нет; возвращает `Response | str`."""
     form = UserGroupForm()
     if form.validate_on_submit():
         try:
@@ -192,6 +200,7 @@ def group_create() -> Response | str:
 @admin_bp.route("/groups/<int:group_id>/edit", methods=["GET", "POST"])
 @admin_required
 def group_edit(group_id: int) -> Response | str:
+    """Редактирует группу; `group_id: int`; возвращает `Response | str`."""
     group: UserGroup | None = db.session.get(UserGroup, group_id)
     if group is None:
         flash("Группа не найдена.", "error")
@@ -212,6 +221,7 @@ def group_edit(group_id: int) -> Response | str:
 @admin_bp.route("/groups/<int:group_id>/delete", methods=["POST"])
 @admin_required
 def group_delete(group_id: int) -> Response:
+    """Удаляет группу; `group_id: int`; возвращает `Response`."""
     try:
         delete_user_group(group_id)
     except (ValueError, LookupError) as error:

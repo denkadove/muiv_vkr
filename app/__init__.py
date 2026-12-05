@@ -12,11 +12,7 @@ from app.registry import ADMIN_EXTENSIONS, get_admin_menu
 
 
 def create_app() -> Flask:
-    """Создаёт и настраивает экземпляр Flask-приложения.
-
-    Возвращает:
-        Flask: настроенное приложение.
-    """
+    """Создаёт и настраивает Flask-приложение; аргументы нет; возвращает `Flask`."""
     app = Flask(__name__)
     app.config.from_object("config.Config")
 
@@ -50,10 +46,12 @@ def create_app() -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id: str) -> User | None:
+        """Загружает пользователя для Flask-Login; `user_id: str`; возвращает `User | None`."""
         return db.session.get(User, int(user_id))
 
     @app.context_processor
     def inject_admin_group_id() -> dict[str, int]:
+        """Передаёт ID админской и менеджерской групп; аргументы нет; возвращает `dict[str, int]`."""
         return {
             "ADMIN_GROUP_ID": ADMIN_GROUP_ID,
             "MANAGER_GROUP_ID": MANAGER_GROUP_ID,
@@ -61,6 +59,7 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_user_role() -> dict:
+        """Передаёт флаги `is_admin`/`is_manager`; аргументы нет; возвращает `dict`."""
         from flask_login import current_user
 
         is_admin = False
@@ -72,10 +71,12 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_admin_menu() -> dict:
+        """Передаёт админ-меню в шаблоны; аргументы нет; возвращает `dict`."""
         return {"admin_menu": get_admin_menu()}
 
     @app.context_processor
     def inject_impersonator() -> dict[str, User | None]:
+        """Передаёт администратора impersonation; аргументы нет; возвращает `dict[str, User | None]`."""
         impersonator_id: int | None = session.get("impersonator_id")
         if impersonator_id is None:
             return {"impersonator": None}
@@ -91,15 +92,18 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_breadcrumbs() -> dict:
+        """Передаёт хлебные крошки в шаблоны; аргументы нет; возвращает `dict`."""
         return {"breadcrumbs": build_breadcrumbs()}
 
     @app.context_processor
     def inject_tiny_api_key() -> dict:
+        """Передаёт Tiny API key из настроек или окружения; аргументы нет; возвращает `dict`."""
         key = get_setting("tiny_api_key") or os.environ.get("TINY_API_KEY") or "no-api-key"
         return {"tiny_api_key": key}
 
     @app.context_processor
     def inject_exchange_rate() -> dict:
+        """Передаёт курс доллара и конвертеры USD/RUB; аргументы нет; возвращает `dict`."""
         return {
             "exchange_rate": get_exchange_rate(),
             "usd_to_rub": usd_to_rub,

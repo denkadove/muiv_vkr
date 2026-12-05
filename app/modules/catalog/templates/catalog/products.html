@@ -2,9 +2,25 @@
 {% block title %}Товары — {{ config.APP_NAME }}{% endblock %}
 {% from "structure/money.html" import price_pair, commission_pair, commission_rub_pair with context %}
 {% block admin_content %}
+    {% set form_args = request.args.to_dict() %}
     <div class="page-header">
         <h2>Товары</h2>
-        <a class="btn btn-primary" href="{{ url_for('catalog.product_create') }}">Создать товар</a>
+        <div class="page-header-actions">
+            <form method="POST" action="{{ url_for('catalog.import_marketplace', **form_args) }}" class="product-import-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <select name="marketplace_id" class="form-control">
+                    <option value="">Все магазины</option>
+                    {% for marketplace in marketplaces %}
+                    <option value="{{ marketplace.id }}"
+                            {% if marketplace.marketplace_type not in (ozon_type, yandex_type, wb_type, "ВБ") %}class="is-disabled" disabled{% endif %}>
+                        {{ marketplace.short_name or marketplace.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Обновить</button>
+            </form>
+            <a class="btn btn-primary" href="{{ url_for('catalog.product_create') }}">Создать товар</a>
+        </div>
     </div>
 
     {% set filter_args = request.args.to_dict() %}
@@ -33,7 +49,7 @@
             {% endfor %}
         </select>
         {% endif %}
-        {% if tab == 'placement' %}
+        {% if tab in ('prices', 'placement') %}
         <select name="marketplace_status" class="form-control">
             <option value="">Любой статус</option>
             <option value="v" {% if marketplace_status == 'v' %}selected{% endif %}>Размещён</option>
@@ -49,35 +65,9 @@
         <button type="submit" class="btn btn-secondary btn-sm">Найти</button>
     </form>
 
-    {% if tab == 'prices' and ozon_marketplaces %}
-    <form method="POST" action="{{ url_for('catalog.import_ozon') }}" class="filter-form ozon-import-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <select name="marketplace_id" class="form-control">
-            <option value="">Все магазины Ozon</option>
-            {% for m in ozon_marketplaces %}
-            <option value="{{ m.id }}" {% if marketplace_id == m.id %}selected{% endif %}>{{ m.short_name or m.name }}</option>
-            {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-secondary btn-sm">Обновить из Ozon</button>
-        <small>Нужны заполненные Client-Id, Api-Key и offer_id товара.</small>
-    </form>
-    {% endif %}
-    {% if tab == 'stock' and ozon_marketplaces %}
-    <form method="POST" action="{{ url_for('catalog.import_ozon_stock') }}" class="filter-form ozon-import-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <select name="marketplace_id" class="form-control">
-            <option value="">Все магазины Ozon</option>
-            {% for m in ozon_marketplaces %}
-            <option value="{{ m.id }}" {% if marketplace_id == m.id %}selected{% endif %}>{{ m.short_name or m.name }}</option>
-            {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-secondary btn-sm">Обновить остатки FBS из Ozon</button>
-    </form>
-    {% endif %}
-
     {% if products %}
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table {{ 'prices-table' if tab == 'prices' else '' }}">
                 <thead>
                     <tr>
                         {% if tab != 'prices' %}
@@ -86,10 +76,10 @@
                         <th class="col-sku">SKU</th>
                         {% if tab == 'prices' %}
                         <th class="col-name">Название</th>
-                        <th>Вход, $</th>
-                        <th>Продажа, $/₽</th>
-                        <th>Комиссия (мин/макс), ₽</th>
-                        <th>MIN-MAX наценка, %</th>
+                        <th class="col-input">Вход, $</th>
+                        <th class="col-price-sale">Продажа, $/₽</th>
+                        <th class="col-commission">Комиссия (мин/макс), ₽</th>
+                        <th class="col-markup">MIN-MAX наценка, %</th>
                         {% elif tab == 'stock' %}
                         <th class="col-name">Название</th>
                         <th>СПБ ТП</th>
@@ -98,6 +88,8 @@
                         <th>СПБ СВХ</th>
                         <th>СПБ БШО</th>
                         <th>FBS Ozon</th>
+                        <th>Остатки Яндекс</th>
+                        <th>Остатки ВБ</th>
                         {% else %}
                         <th>Штрихкод</th>
                         <th class="col-name">Название</th>
@@ -110,12 +102,21 @@
                 </thead>
                 <tbody>
                     {% for product in products %}
-                    {% set ns = namespace(ozon=none) %}
+                    {% set ns = namespace(ozon=none, yandex=none, wb=none) %}
                     {% for link in product.marketplace_links %}
-                        {% if link.marketplace and link.marketplace.marketplace_type == ozon_type
-                                            and (not marketplace_id or link.marketplace_id == marketplace_id) %}
+                        {% if link.marketplace and link.marketplace.marketplace_type == ozon_type %}
                             {% if ns.ozon is none or (link.status == 'v' and ns.ozon.status != 'v') %}
                                 {% set ns.ozon = link %}
+                            {% endif %}
+                        {% endif %}
+                        {% if link.marketplace and link.marketplace.marketplace_type == yandex_type %}
+                            {% if ns.yandex is none or (link.status == 'v' and ns.yandex.status != 'v') %}
+                                {% set ns.yandex = link %}
+                            {% endif %}
+                        {% endif %}
+                        {% if link.marketplace and link.marketplace.marketplace_type in (wb_type, "ВБ") %}
+                            {% if ns.wb is none or (link.status == 'v' and ns.wb.status != 'v') %}
+                                {% set ns.wb = link %}
                             {% endif %}
                         {% endif %}
                     {% endfor %}
@@ -126,50 +127,56 @@
                         <td class="col-sku">{{ product.sku or '—' }}</td>
                         {% if tab == 'prices' %}
                         <td class="col-name">{{ product.name }}</td>
-                        <td>{{ '%.2f'|format(product.cost_price) }}</td>
-                        <td>
+                        <td class="col-input">{{ '%.2f'|format(product.cost_price) }} $</td>
+                        <td class="col-price-sale">
                             <div class="store-group">
-                                <span class="store-label">Озон</span>
+                                <span class="store-label">Озон:</span>
                                 {{ price_pair(product.price_ozon, exchange_rate) }}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">Яндекс</span>
+                                <span class="store-label">Яндекс:</span>
                                 {{ price_pair(product.price_yandex, exchange_rate) }}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ</span>
+                                <span class="store-label">ВБ:</span>
                                 {{ price_pair(product.price_wb, exchange_rate) }}
                             </div>
                         </td>
-                        <td class="ozon-commission">
+                        <td class="ozon-commission col-commission">
                             <div class="store-group">
-                                <span class="store-label">Озон</span>
+                                <span class="store-label">Озон: </span>
                                 {% if ns.ozon %}
                                     {% if ns.ozon.ozon_error %}<div class="error">{{ ns.ozon.ozon_error }}</div>{% endif %}
-                                    {{ commission_rub_pair(ns.ozon.fbs_commission_min, ns.ozon.fbs_commission_max) }}
+                                    {% if not ns.ozon.ozon_error %}{{ commission_rub_pair(ns.ozon.fbs_commission_min, ns.ozon.fbs_commission_max) }}{% endif %}
                                 {% else %} — {% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">Яндекс</span>
-                                —
+                                <span class="store-label">Яндекс:</span>
+                                {% if ns.yandex %}
+                                    {% if ns.yandex.yandex_error %}<div class="error">{{ ns.yandex.yandex_error }}</div>{% endif %}
+                                    {% if not ns.yandex.yandex_error and ns.yandex.fbs_commission_max is not none %}<span class="price-rub">{{ '%.2f'|format(ns.yandex.fbs_commission_max) }} ₽</span>{% elif not ns.yandex.yandex_error %}—{% endif %}
+                                {% else %} — {% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ</span>
-                                —
+                                <span class="store-label">ВБ:</span>
+                                {% if ns.wb %}
+                                    {% if ns.wb.wb_error %}<div class="error">{{ ns.wb.wb_error }}</div>{% endif %}
+                                    {% if not ns.wb.wb_error %}{{ commission_rub_pair(ns.wb.fbs_commission_min, ns.wb.fbs_commission_max) }}{% endif %}
+                                {% else %} — {% endif %}
                             </div>
                         </td>
-                        <td>
+                        <td class="col-markup">
                             <div class="store-group">
-                                <span class="store-label">Озон</span>
+                                <span class="store-label">Озон:</span>
                                 {% if ns.ozon and ns.ozon.markup_min_percent is not none and ns.ozon.markup_max_percent is not none %}{{ '%.2f'|format(ns.ozon.markup_min_percent) }}–{{ '%.2f'|format(ns.ozon.markup_max_percent) }} %{% else %}—{% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">Яндекс</span>
-                                —
+                                <span class="store-label">Яндекс:</span>
+                                {% if ns.yandex and ns.yandex.markup_min_percent is not none and ns.yandex.markup_max_percent is not none %}{{ '%.2f'|format(ns.yandex.markup_min_percent) }} %{% elif not ns.yandex or not ns.yandex.yandex_error %}—{% endif %}
                             </div>
                             <div class="store-group">
-                                <span class="store-label">ВБ</span>
-                                —
+                                <span class="store-label">ВБ:</span>
+                                {% if ns.wb and ns.wb.markup_min_percent is not none and ns.wb.markup_max_percent is not none %}{{ '%.2f'|format(ns.wb.markup_min_percent) }}–{{ '%.2f'|format(ns.wb.markup_max_percent) }} %{% else %}—{% endif %}
                             </div>
                         </td>
                         {% elif tab == 'stock' %}
@@ -180,6 +187,8 @@
                         <td>{{ product.stock_spb_svh }}</td>
                         <td>{{ product.stock_spb_bsho }}</td>
                         <td>{% if ns.ozon and ns.ozon.ozon_fbs_stock is not none %}{{ ns.ozon.ozon_fbs_stock }}{% else %}—{% endif %}</td>
+                        <td>{% if ns.yandex and ns.yandex.yandex_stock is not none %}{{ ns.yandex.yandex_stock }}{% else %}—{% endif %}</td>
+                        <td>{% if ns.wb and ns.wb.wb_stock is not none %}{{ ns.wb.wb_stock }}{% else %}—{% endif %}</td>
                         {% else %}
                         <td>{{ product.barcode or '—' }}</td>
                         <td class="col-name">{{ product.name }}</td>

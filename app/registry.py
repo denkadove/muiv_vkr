@@ -54,6 +54,7 @@ class AdminExtension:
 
     @property
     def blueprint(self) -> Blueprint:
+        """Импортирует и возвращает блюпринт расширения; аргументы нет; возвращает `Blueprint`."""
         module_path, name = self.blueprint_path.split(":")
         return getattr(importlib.import_module(module_path), name)
 
@@ -174,7 +175,7 @@ ADMIN_EXTENSIONS: tuple[AdminExtension, ...] = (
 
 
 def get_admin_menu() -> tuple[MenuSection, ...]:
-    """Собирает меню всех расширений, объединяя секции с одинаковым заголовком."""
+    """Собирает меню расширений, объединяя секции; аргументы нет; возвращает `tuple[MenuSection, ...]`."""
     sections: dict[str, list[MenuItem]] = {}
     for extension in ADMIN_EXTENSIONS:
         for section in extension.menu:
@@ -183,7 +184,7 @@ def get_admin_menu() -> tuple[MenuSection, ...]:
 
 
 def get_breadcrumb_sections() -> dict[str, BreadcrumbSection]:
-    """Возвращает описания разделов всех расширений для хлебных крошек."""
+    """Собирает разделы breadcrumbs всех расширений; аргументы нет; возвращает `dict[str, BreadcrumbSection]`."""
     sections: dict[str, BreadcrumbSection] = {}
     for extension in ADMIN_EXTENSIONS:
         sections.update(extension.breadcrumbs)

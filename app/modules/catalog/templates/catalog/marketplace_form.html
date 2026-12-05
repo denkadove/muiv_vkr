@@ -3,64 +3,229 @@
 {% block admin_content %}
     <h2>{% if marketplace %} Редактирование {% else %} Создание {% endif %} маркетплейса</h2>
 
+    {% set marketplace_type_value = form.marketplace_type.data or "" %}
+    {% set is_ozon = marketplace_type_value == "Озон" %}
+    {% set is_yandex = marketplace_type_value == "Яндекс" %}
+    {% set is_wb = marketplace_type_value == "WB" or marketplace_type_value == "ВБ" %}
+
+    <div class="tabs">
+        <a class="tab-link {{ 'active' if tab == 'main' }}" href="?tab=main">Основное</a>
+        {% if is_ozon %}
+        <a class="tab-link {{ 'active' if tab == 'ozon' }}" href="?tab=ozon">Настройки ({{ marketplace_type_value }})</a>
+        {% endif %}
+        {% if is_yandex %}
+        <a class="tab-link {{ 'active' if tab == 'yandex' }}" href="?tab=yandex">Настройки ({{ marketplace_type_value }})</a>
+        {% endif %}
+        {% if is_wb %}
+        <a class="tab-link {{ 'active' if tab == 'wb' }}" href="?tab=wb">Настройки ({{ marketplace_type_value }})</a>
+        {% endif %}
+    </div>
+
     <form method="POST">
         {{ form.hidden_tag() }}
+        <input type="hidden" name="tab" value="{{ tab }}" />
 
-        <div class="form-group">
-            {{ form.name.label(class="form-label") }} {{ form.name(class="form-control") }}
+        <div class="tab-content {{ 'hidden' if tab != 'main' }}" id="tab-main">
+            <div class="form-group">
+                {{ form.name.label(class="form-label") }} {{ form.name(class="form-control") }}
+                {% if form.name.errors %}
+                <div class="error">
+                    {% for error in form.name.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
 
-        <div class="form-group">
-            {{ form.marketplace_type.label(class="form-label") }} {{ form.marketplace_type(class="form-control") }}
-            {% if form.marketplace_type.errors %}
-            <div class="error">
-                {% for error in form.marketplace_type.errors %}
-                <span>{{ error }}</span>
-                {% endfor %}
+            <div class="form-group">
+                {{ form.marketplace_type.label(class="form-label") }} {{ form.marketplace_type(class="form-control") }}
+                {% if form.marketplace_type.errors %}
+                <div class="error">
+                    {% for error in form.marketplace_type.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
-            {% endif %}
-        </div>
-            {% if form.name.errors %}
-            <div class="error">
-                {% for error in form.name.errors %}
-                <span>{{ error }}</span>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </div>
 
-        <div class="form-group">
-            {{ form.api_key.label(class="form-label") }} {{ form.api_key(class="form-control") }}
-            {% if form.api_key.errors %}
-            <div class="error">
-                {% for error in form.api_key.errors %}
-                <span>{{ error }}</span>
-                {% endfor %}
+            <div class="form-group">
+                {{ form.description.label(class="form-label") }} {{ form.description(class="form-control") }}
+                {% if form.description.errors %}
+                <div class="error">
+                    {% for error in form.description.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
-            {% endif %}
-        </div>
-
-        <div class="form-group">
-            {{ form.client_id.label(class="form-label") }} {{ form.client_id(class="form-control") }}
-            {% if form.client_id.errors %}
-            <div class="error">
-                {% for error in form.client_id.errors %}
-                <span>{{ error }}</span>
-                {% endfor %}
-            </div>
-            {% endif %}
-            <small>Нужен для запросов к API Ozon вместе с Api-ключом.</small>
         </div>
 
-        <div class="form-group">
-            {{ form.description.label(class="form-label") }} {{ form.description(class="form-control") }}
-            {% if form.description.errors %}
-            <div class="error">
-                {% for error in form.description.errors %}
-                <span>{{ error }}</span>
-                {% endfor %}
+        {% if is_ozon %}
+        <div class="tab-content {{ 'hidden' if tab != 'ozon' }}" id="tab-ozon">
+            <div class="form-group">
+                <label class="form-label" for="api_key">Api-ключ Озон</label> {{ form.api_key(label="Api-ключ Озон", class="form-control") }}
+                {% if form.api_key.errors %}
+                <div class="error">
+                    {% for error in form.api_key.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
-            {% endif %}
+
+            <div class="form-group">
+                {{ form.client_id.label(class="form-label") }} {{ form.client_id(class="form-control") }}
+                {% if form.client_id.errors %}
+                <div class="error">
+                    {% for error in form.client_id.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <small>Нужен для запросов к API Ozon вместе с Api-ключом.</small>
+            </div>
         </div>
+        {% endif %}
+
+        {% if is_yandex %}
+        <div class="tab-content {{ 'hidden' if tab != 'yandex' }}" id="tab-yandex">
+            <div class="form-group">
+                <label class="form-label" for="api_key">Api-ключ Яндекс</label> {{ form.api_key(label="Api-ключ Яндекс", class="form-control") }}
+                {% if form.api_key.errors %}
+                <div class="error">
+                    {% for error in form.api_key.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_campaign_id.label(class="form-label") }} {{ form.yandex_campaign_id(class="form-control") }}
+                {% if form.yandex_campaign_id.errors %}
+                <div class="error">
+                    {% for error in form.yandex_campaign_id.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_business_id.label(class="form-label") }} {{ form.yandex_business_id(class="form-control") }}
+                {% if form.yandex_business_id.errors %}
+                <div class="error">
+                    {% for error in form.yandex_business_id.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_selling_program.label(class="form-label") }} {{ form.yandex_selling_program(class="form-control") }}
+                {% if form.yandex_selling_program.errors %}
+                <div class="error">
+                    {% for error in form.yandex_selling_program.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_frequency.label(class="form-label") }} {{ form.yandex_frequency(class="form-control") }}
+                {% if form.yandex_frequency.errors %}
+                <div class="error">
+                    {% for error in form.yandex_frequency.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_payment_delay_weeks.label(class="form-label") }} {{ form.yandex_payment_delay_weeks(class="form-control") }}
+                {% if form.yandex_payment_delay_weeks.errors %}
+                <div class="error">
+                    {% for error in form.yandex_payment_delay_weeks.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.yandex_currency.label(class="form-label") }} {{ form.yandex_currency(class="form-control") }}
+                {% if form.yandex_currency.errors %}
+                <div class="error">
+                    {% for error in form.yandex_currency.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if is_wb %}
+        <div class="tab-content {{ 'hidden' if tab != 'wb' }}" id="tab-wb">
+            <div class="form-group">
+                <label class="form-label" for="api_key">Api-ключ WB</label> {{ form.api_key(label="Api-ключ WB", class="form-control") }}
+                {% if form.api_key.errors %}
+                <div class="error">
+                    {% for error in form.api_key.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.wb_warehouse_id.label(class="form-label") }} {{ form.wb_warehouse_id(class="form-control") }}
+                {% if form.wb_warehouse_id.errors %}
+                <div class="error">
+                    {% for error in form.wb_warehouse_id.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.wb_selling_program.label(class="form-label") }} {{ form.wb_selling_program(class="form-control") }}
+                {% if form.wb_selling_program.errors %}
+                <div class="error">
+                    {% for error in form.wb_selling_program.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.wb_currency.label(class="form-label") }} {{ form.wb_currency(class="form-control") }}
+                {% if form.wb_currency.errors %}
+                <div class="error">
+                    {% for error in form.wb_currency.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.wb_locale.label(class="form-label") }} {{ form.wb_locale(class="form-control") }}
+                {% if form.wb_locale.errors %}
+                <div class="error">
+                    {% for error in form.wb_locale.errors %}
+                    <span>{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
 
         <div class="form-group">
             {{ form.submit(class="btn btn-primary") }}

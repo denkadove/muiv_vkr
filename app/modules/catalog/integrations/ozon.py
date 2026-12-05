@@ -25,6 +25,7 @@ class OzonClient(MarketplaceClient):
         offer_ids: list[str],
         credentials: MarketplaceCredentials,
     ) -> dict[str, dict]:
+        """Запрашивает товары Ozon; `offer_ids`, `credentials`; возвращает `dict[str, dict]`."""
         if not offer_ids:
             return {}
 
@@ -61,7 +62,7 @@ class OzonClient(MarketplaceClient):
         offer_ids: list[str],
         credentials: MarketplaceCredentials,
     ) -> dict[str, int]:
-        """Суммарные остатки FBS по складам продавца для списка offer_id."""
+        """Возвращает суммарные FBS-остатки; `offer_ids`, `credentials`; возвращает `dict[str, int]`."""
         if not offer_ids:
             return {}
 
@@ -85,7 +86,12 @@ class OzonClient(MarketplaceClient):
                 present = item.get("present")
                 if offer_id is not None:
                     key = str(offer_id)
-                    stocks[key] = stocks.get(key, 0) + (int(present) if present is not None else 0)
+                    # Нечисловой/пустой остаток не валит запрос: считаем как 0.
+                    try:
+                        add = int(present) if present is not None else 0
+                    except (TypeError, ValueError):
+                        add = 0
+                    stocks[key] = stocks.get(key, 0) + add
 
             cursor = body.get("cursor") or ""
             has_next = body.get("has_next")
@@ -96,6 +102,7 @@ class OzonClient(MarketplaceClient):
         return stocks
 
     def _post(self, payload: dict, headers: dict[str, str], url: str = OZON_PRICES_URL) -> dict:
+        """Выполняет POST к Ozon; `payload`, `headers`, `url`; возвращает `dict`; `MarketplaceApiError`."""
         for attempt in range(MAX_ATTEMPTS):
             try:
                 response = requests.post(

@@ -38,6 +38,15 @@
                     {{ form.price_wb.label(class="form-label") }} {{ form.price_wb(class="form-control") }}
                 </div>
                 <div class="form-group">
+                    {{ form.yandex_category_id.label(class="form-label") }} {{ form.yandex_category_id(class="form-control") }}
+                </div>
+                <div class="form-group">
+                    {{ form.wb_subject_id.label(class="form-label") }} {{ form.wb_subject_id(class="form-control") }}
+                </div>
+                <div class="form-group">
+                    {{ form.wb_parent_id.label(class="form-label") }} {{ form.wb_parent_id(class="form-control") }}
+                </div>
+                <div class="form-group">
                     <div class="checkbox-field">
                         {{ form.active(class="checkbox-input") }}
                         {{ form.active.label(class="checkbox-label") }}
@@ -57,6 +66,7 @@
                     <div class="marketplace-row">
                         <span>{{ marketplaces[loop.index0].short_name or marketplaces[loop.index0].name }}</span>
                         {{ ms.external_offer_id(class="form-control", placeholder="offer_id, например OZON-1") }}
+                        {{ ms.wb_chrt_id(class="form-control", placeholder="chrtId WB") }}
                         {{ ms.status(class="form-control") }}
                         {{ ms.marketplace_id() }}
                     </div>

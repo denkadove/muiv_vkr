@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 
 def as_decimal(value) -> Decimal | None:
-    """Преобразует число из API/БД в Decimal или возвращает None."""
+    """Преобразует API/БД-значение в `Decimal`; `value`; возвращает `Decimal | None`."""
     if value is None or value == "":
         return None
     try:

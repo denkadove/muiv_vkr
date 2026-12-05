@@ -16,6 +16,7 @@ from app.modules.settings.services import (
 @settings_bp.route("/", methods=["GET", "POST"])
 @manager_required
 def settings_edit():
+    """Редактирует настройки; аргументы нет; возвращает `Response | str`."""
     form = SettingsForm()
     if form.validate_on_submit():
         from flask_login import current_user

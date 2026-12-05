@@ -10,26 +10,31 @@ from app.modules.catalog.models import Product
 
 
 def register_routes(app: Flask) -> None:
-    """Регистрирует маршруты и обработчики ошибок основной части."""
+    """Регистрирует маршруты и обработчики ошибок основной части; `app: Flask`; возвращает `None`."""
 
     @app.errorhandler(404)
     def page_not_found(error: Exception) -> tuple[str, int]:
+        """Отдаёт страницу 404; `error: Exception`; возвращает `tuple[str, int]`."""
         return render_template("404.html"), 404
 
     @app.errorhandler(500)
     def internal_server_error(error: Exception) -> tuple[str, int]:
+        """Отдаёт страницу 500; `error: Exception`; возвращает `tuple[str, int]`."""
         return render_template("500.html"), 500
 
     @app.route("/")
     def index() -> str:
+        """Отдаёт главную страницу; аргументы нет; возвращает `str`."""
         return render_template("index.html")
 
     @app.route("/about")
     def about() -> str:
+        """Отдаёт страницу «О проекте»; аргументы нет; возвращает `str`."""
         return render_template("about.html")
 
     @app.route("/products")
     def products_public() -> str:
+        """Отдаёт публичный каталог товаров с пагинацией; аргументы нет; возвращает `str`."""
         page = request.args.get("page", 1, type=int)
         pagination = Product.query.order_by(Product.id).paginate(page=page, per_page=20, error_out=False)
         return render_template("products.html", products=pagination.items, pagination=pagination)
@@ -37,11 +42,13 @@ def register_routes(app: Flask) -> None:
     @app.route("/profile")
     @login_required
     def profile() -> str:
+        """Перенаправляет на профиль текущего пользователя; аргументы нет; возвращает `Response`."""
         return redirect(url_for("profile_view", user_id=current_user.id))
 
     @app.route("/profile/<int:user_id>")
     @login_required
     def profile_view(user_id: int) -> str:
+        """Отдаёт профиль пользователя; `user_id: int`; возвращает `str | Response`."""
         from app.modules.auth.models import User
 
         user = db.session.get(User, user_id)
@@ -54,6 +61,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/profile/<int:user_id>/edit", methods=["GET", "POST"])
     @login_required
     def profile_edit(user_id: int) -> str:
+        """Редактирует профиль и аватар; `user_id: int`; возвращает `str | Response`."""
         from app.modules.auth.forms import ProfileForm
         from app.modules.auth.models import User
         from werkzeug.utils import secure_filename

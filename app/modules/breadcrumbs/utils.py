@@ -9,7 +9,7 @@ from app.registry import get_breadcrumb_sections
 
 
 def _get_object_name(section: str, obj_id: int) -> str:
-    """Возвращает отображаемое имя объекта по описанию раздела и id."""
+    """Возвращает имя объекта; `section`, `obj_id`; возвращает `str`."""
     meta = get_breadcrumb_sections().get(section)
     if meta is not None and meta.model is not None:
         try:
@@ -24,6 +24,7 @@ def _get_object_name(section: str, obj_id: int) -> str:
 
 
 def _endpoint_exists(endpoint: str) -> bool:
+    """Проверяет endpoint; `endpoint: str`; возвращает `bool`."""
     try:
         url_for(endpoint)
         return True
@@ -32,7 +33,7 @@ def _endpoint_exists(endpoint: str) -> bool:
 
 
 def build_breadcrumbs():
-    """Формирует список хлебных крошек на основе текущего URL."""
+    """Формирует хлебные крошки по текущему URL; аргументы нет; возвращает `list[dict]`."""
     breadcrumbs = [{"name": "Главная", "url": url_for("index")}]
     sections = get_breadcrumb_sections()
 

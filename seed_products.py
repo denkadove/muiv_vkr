@@ -9,6 +9,7 @@
 """
 
 import argparse
+import math
 import os
 import random
 import sys
@@ -17,7 +18,7 @@ from typing import Optional
 
 # Путь к приложению
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-APP_DIR = os.path.join(PROJECT_DIR, "muiv_vkr")
+APP_DIR = os.path.join(PROJECT_DIR, "./")
 sys.path.insert(0, APP_DIR)
 
 from openpyxl import load_workbook
@@ -107,6 +108,67 @@ def get_or_create_primitive(sku) -> Optional[Primitive]:
     return primitive
 
 
+def _column_index(header: list[object], name: str) -> int | None:
+    """Возвращает индекс колонки; `header`, `name`; `int | None`; нет колонки -> `None`."""
+    if name not in header:
+        return None
+    return header.index(name)
+
+
+def _optional_float(value: object) -> float | None:
+    """Приводит значение ячейки к float или возвращает None.
+
+    Особенности работы: пустые, некорректные, NaN и inf -> None; запятая как десятичный разделитель.
+
+    Аргументы:
+        value (object): значение ячейки xlsx.
+
+    Возвращает:
+        float | None: число или None.
+
+    Исключения:
+        нет.
+    """
+    if value is None:
+        return None
+    if isinstance(value, str) and not value.strip():
+        return None
+    try:
+        number = float(str(value).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return number
+
+
+def _optional_int(value: object) -> int | None:
+    """Приводит значение ячейки к int >= 1 или возвращает None.
+
+    Особенности работы: пустые, bool, некорректные, NaN/inf, дробные и `<1` -> None.
+
+    Аргументы:
+        value (object): значение ячейки xlsx.
+
+    Возвращает:
+        int | None: целое число >=1 или None.
+
+    Исключения:
+        нет.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, str) and not value.strip():
+        return None
+    try:
+        number = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 1 or not number.is_integer():
+        return None
+    return int(number)
+
+
 def clean_db() -> None:
     """Очищает товары и связи (примитивы и категории не удаляем)."""
     db.session.execute(product_primitives.delete())
@@ -145,6 +207,13 @@ def seed(xlsx_path: str) -> None:
             idx_price = header.index("фиксированная цена, USD")
             idx_cat = header.index("Категория")
             idx_prim = [header.index(f"Примитив {i}") for i in (1, 2, 3)]
+            # Габариты для обмена с маркетплейсами; вес кг, размеры см.
+            idx_weight = _column_index(header, "weight")
+            idx_length = _column_index(header, "length")
+            idx_width = _column_index(header, "width")
+            idx_height = _column_index(header, "height")
+            # WB subjectID для комиссии WB; опциональная колонка, старый xlsx не ломается.
+            idx_wb_subject_id = _column_index(header, "wb_subject_id")
 
             created_products = 0
             skipped = 0
@@ -174,6 +243,11 @@ def seed(xlsx_path: str) -> None:
                     price_yandex=price or 0,
                     price_wb=price or 0,
                     category_id=category.id,
+                    weight=_optional_float(row[idx_weight]) if idx_weight is not None else None,
+                    length=_optional_float(row[idx_length]) if idx_length is not None else None,
+                    width=_optional_float(row[idx_width]) if idx_width is not None else None,
+                    height=_optional_float(row[idx_height]) if idx_height is not None else None,
+                    wb_subject_id=_optional_int(row[idx_wb_subject_id]) if idx_wb_subject_id is not None else None,
                 )
                 db.session.add(product)
                 db.session.flush()

@@ -41,7 +41,7 @@ class User(UserMixin, db.Model):
 
     @property
     def is_active(self) -> bool:
-        """Признак активности учётной записи для flask-login."""
+        """Признак активности для flask-login; аргументы нет; возвращает `bool`."""
         return bool(self.active)
 
 

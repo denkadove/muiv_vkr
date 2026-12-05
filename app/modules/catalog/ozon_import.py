@@ -24,21 +24,33 @@ PERCENT_FIELDS = {
 }
 OFFER_CHUNK_SIZE = 1000
 
+# Сообщение, если от Ozon не получены цена или комиссия (как INCOMPLETE_MESSAGE у Яндекса).
+OZON_INCOMPLETE_MESSAGE = "Ошибка."
+
 
 @dataclass
 class ImportResult:
-    """Счётчики импорта для отображения пользователю."""
+    """Счётчики импорта для отображения пользователю.
 
-    updated: int = 0
+    Отдельно считаем товары, цены, комиссии и остатки; ошибки `failed` («ошибка»)
+    и `not_found` («не найдено») — отдельно; `skipped` — пропущено.
+    """
+
+    updated_products: int = 0
+    updated_prices: int = 0
+    updated_commissions: int = 0
+    updated_stock: int = 0
     not_found: int = 0
     failed: int = 0
     skipped: int = 0
     messages: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
+        """Формирует краткий текст результата; аргументы нет; возвращает `str`."""
         text = (
-            f"Обновлено: {self.updated}, не найдено: {self.not_found}, "
-            f"ошибок: {self.failed}, пропущено: {self.skipped}."
+            f"Обновлено товаров: {self.updated_products}, цен: {self.updated_prices}, "
+            f"комиссий: {self.updated_commissions}, остатков: {self.updated_stock}, "
+            f"не найдено: {self.not_found}, ошибок: {self.failed}, пропущено: {self.skipped}."
         )
         if self.messages:
             text += " " + " ".join(self.messages[:5])
@@ -46,12 +58,13 @@ class ImportResult:
 
 
 def _as_percent(value) -> Decimal | None:
-    """Ozon возвращает проценты числом: 15 -> 0.15."""
+    """Переводит процент Ozon в долю; `value`; возвращает `Decimal | None`."""
     amount = as_decimal(value)
     return amount / Decimal(100) if amount is not None else None
 
 
 def _as_int(value) -> int | None:
+    """Преобразует значение в `int`; `value`; возвращает `int | None`."""
     if value is None or value == "":
         return None
     try:
@@ -60,26 +73,38 @@ def _as_int(value) -> int | None:
         return None
 
 
+def _ozon_link_complete(link: ProductMarketplace) -> bool:
+    """Проверяет цену и комиссию Ozon; `link`; возвращает `bool`; `ozon_price>0`, `commission_fbs` конечны, 0 допустим."""
+    price = link.ozon_price
+    has_price = price is not None and price.is_finite() and price > 0
+    has_commission = link.commission_fbs is not None and link.commission_fbs.is_finite()
+    return has_price and has_commission
+
+
 def _apply_item(link: ProductMarketplace, item: dict, now: datetime) -> None:
-    """Сохраняет полный ответ Ozon и его ключевые поля в связь товара."""
+    """Сохраняет ответ Ozon; `link`, `item`, `now`; возвращает `None`; некорректное игнорируется, no-wipe."""
     link.ozon_data = item
     link.ozon_product_id = _as_int(item.get("product_id"))
-    link.ozon_price = as_decimal((item.get("price") or {}).get("price"))
 
-    commissions = item.get("commissions") or {}
+    price_obj = item.get("price")
+    price_obj = price_obj if isinstance(price_obj, dict) else {}
+    link.ozon_price = as_decimal(price_obj.get("price"))
+
+    commissions = item.get("commissions")
+    commissions = commissions if isinstance(commissions, dict) else {}
     for source, target in PERCENT_FIELDS.items():
         setattr(link, target, _as_percent(commissions.get(source)))
 
     link.ozon_updated_at = now
-    link.ozon_error = None
+
+    if _ozon_link_complete(link):
+        link.ozon_error = None
+    else:
+        link.ozon_error = OZON_INCOMPLETE_MESSAGE
 
 
 def import_ozon_data(marketplace_id: int | None = None) -> ImportResult:
-    """Обновляет данные товаров из Ozon для одного или всех магазинов.
-
-    При ошибке API старые значения комиссий не затираются — пишется только
-    текст ошибки в ``ozon_error``.
-    """
+    """Обновляет данные Ozon; `marketplace_id`; возвращает `ImportResult`; при API-ошибке no-wipe `ozon_error`."""
     result = ImportResult()
 
     query = Marketplace.query.filter_by(marketplace_type=OZON_MARKETPLACE_TYPE)
@@ -160,8 +185,24 @@ def import_ozon_data(marketplace_id: int | None = None) -> ImportResult:
                         result.not_found += 1
                     continue
                 for link in targets:
-                    _apply_item(link, item, now)
-                    result.updated += 1
+                    try:
+                        _apply_item(link, item, now)
+                    except (AttributeError, TypeError, ValueError) as error:
+                        # Техническая ошибка разбора ответа Ozon — не валим всю операцию.
+                        link.ozon_error = str(error) or OZON_INCOMPLETE_MESSAGE
+                        result.failed += 1
+                        result.messages.append(f"«{marketplace.name}»: {OZON_INCOMPLETE_MESSAGE}")
+                        continue
+                    # Товар применён; цену и комиссию считаем отдельно.
+                    result.updated_products += 1
+                    if link.ozon_price is not None and link.ozon_price.is_finite() and link.ozon_price > 0:
+                        result.updated_prices += 1
+                    if link.commission_fbs is not None and link.commission_fbs.is_finite():
+                        result.updated_commissions += 1
+                    if not _ozon_link_complete(link):
+                        # Не получена цена или комиссия — «Ошибка.» (как у Яндекса).
+                        result.failed += 1
+                        result.messages.append(OZON_INCOMPLETE_MESSAGE)
 
         try:
             db.session.commit()
@@ -174,7 +215,7 @@ def import_ozon_data(marketplace_id: int | None = None) -> ImportResult:
 
 
 def import_ozon_stock(marketplace_id: int | None = None) -> ImportResult:
-    """Обновляет остатки FBS из Ozon для одного или всех магазинов."""
+    """Обновляет остатки FBS Ozon; `marketplace_id`; возвращает `ImportResult`; no-wipe `ozon_error`."""
     result = ImportResult()
 
     query = Marketplace.query.filter_by(marketplace_type=OZON_MARKETPLACE_TYPE)
@@ -241,8 +282,10 @@ def import_ozon_stock(marketplace_id: int | None = None) -> ImportResult:
                 value = stocks.get(offer)
                 for link in targets:
                     link.ozon_fbs_stock = value
-                    link.ozon_error = None
-                    result.updated += 1
+                    # Остаток обновляем всегда; ozon_error не стираем (no-wipe, как у Яндекса).
+                    if not _ozon_link_complete(link) and not link.ozon_error:
+                        link.ozon_error = OZON_INCOMPLETE_MESSAGE
+                    result.updated_stock += 1
 
         try:
             db.session.commit()

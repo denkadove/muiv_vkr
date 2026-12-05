@@ -6,6 +6,7 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from flask import request
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -26,6 +27,26 @@ MAX_FEED_SIZE = 50 * 1024 * 1024
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 ALLOWED_CERT_EXTENSIONS = {"pdf", "png", "jpg", "jpeg"}
 
+# Импортированные данные Яндекс Маркета не должны теряться при редактировании товара.
+YANDEX_LINK_FIELDS = (
+    "yandex_stock",
+    "yandex_data",
+    "yandex_agency_commission",
+    "yandex_total_tariffs",
+    "yandex_updated_at",
+    "yandex_error",
+)
+
+# Импортированные данные Wildberries не должны теряться при редактировании товара.
+WB_LINK_FIELDS = (
+    "wb_chrt_id",
+    "wb_stock",
+    "wb_data",
+    "wb_commission_percent",
+    "wb_updated_at",
+    "wb_error",
+)
+
 # Импортированные из Ozon данные не должны теряться при редактировании товара.
 IMPORT_LINK_FIELDS = (
     "external_offer_id",
@@ -38,7 +59,8 @@ IMPORT_LINK_FIELDS = (
     "ozon_price",
     "ozon_updated_at",
     "ozon_error",
-)
+    "ozon_fbs_stock",
+) + YANDEX_LINK_FIELDS + WB_LINK_FIELDS
 
 
 def _upload_dir() -> str:
@@ -104,6 +126,9 @@ def _apply_product_fields(product: Product, form: ProductForm, category: Categor
     product.price_ozon = form.price_ozon.data if form.price_ozon.data is not None else 0
     product.price_yandex = form.price_yandex.data if form.price_yandex.data is not None else 0
     product.price_wb = form.price_wb.data if form.price_wb.data is not None else 0
+    product.yandex_category_id = form.yandex_category_id.data
+    product.wb_subject_id = form.wb_subject_id.data
+    product.wb_parent_id = form.wb_parent_id.data
     product.weight = form.weight.data
     product.length = form.length.data
     product.width = form.width.data
@@ -118,7 +143,7 @@ def _apply_product_fields(product: Product, form: ProductForm, category: Categor
 
 
 def _sync_marketplace_links(product_id: int, lines: list) -> None:
-    """Пересоздаёт связи товара, сохраняя offer_id и данные импорта из Ozon."""
+    """Пересоздаёт связи товара, сохраняя данные импорта Ozon и Яндекс Маркета."""
     existing = {
         link.marketplace_id: {field: getattr(link, field) for field in IMPORT_LINK_FIELDS}
         for link in ProductMarketplace.query.filter_by(product_id=product_id).all()
@@ -139,6 +164,7 @@ def _sync_marketplace_links(product_id: int, lines: list) -> None:
         data["external_offer_id"] = (
             str(_line_value(line, "external_offer_id") or "").strip() or None
         )
+        data["wb_chrt_id"] = _line_value(line, "wb_chrt_id")
         db.session.add(ProductMarketplace(
             product_id=product_id,
             marketplace_id=mp_id,
@@ -322,9 +348,19 @@ def create_marketplace(form: MarketplaceForm) -> Marketplace:
     marketplace = Marketplace(
         name=form.name.data,
         marketplace_type=form.marketplace_type.data,
-        api_key=form.api_key.data,
+        api_key=(form.api_key.data or "").strip() or None,
         client_id=(form.client_id.data or "").strip() or None,
         description=form.description.data,
+        yandex_campaign_id=form.yandex_campaign_id.data,
+        yandex_business_id=form.yandex_business_id.data,
+        yandex_selling_program=form.yandex_selling_program.data or "FBS",
+        yandex_frequency=form.yandex_frequency.data or "DAILY",
+        yandex_payment_delay_weeks=form.yandex_payment_delay_weeks.data if form.yandex_payment_delay_weeks.data is not None else 0,
+        yandex_currency=form.yandex_currency.data or "RUR",
+        wb_warehouse_id=form.wb_warehouse_id.data,
+        wb_selling_program=form.wb_selling_program.data or "FBS",
+        wb_currency=form.wb_currency.data or "RUR",
+        wb_locale=form.wb_locale.data or "ru",
     )
     db.session.add(marketplace)
     try:
@@ -343,9 +379,33 @@ def update_marketplace(marketplace_id: int, form: MarketplaceForm) -> Marketplac
 
     marketplace.name = form.name.data
     marketplace.marketplace_type = form.marketplace_type.data
-    marketplace.api_key = form.api_key.data
-    marketplace.client_id = (form.client_id.data or "").strip() or None
     marketplace.description = form.description.data
+
+    # Conditional rendering не очищает скрытые/неотображаемые поля при POST.
+    if "api_key" in request.form:
+        marketplace.api_key = (form.api_key.data or "").strip() or None
+    if "client_id" in request.form:
+        marketplace.client_id = (form.client_id.data or "").strip() or None
+    if "yandex_campaign_id" in request.form:
+        marketplace.yandex_campaign_id = form.yandex_campaign_id.data
+    if "yandex_business_id" in request.form:
+        marketplace.yandex_business_id = form.yandex_business_id.data
+    if "yandex_selling_program" in request.form:
+        marketplace.yandex_selling_program = form.yandex_selling_program.data or "FBS"
+    if "yandex_frequency" in request.form:
+        marketplace.yandex_frequency = form.yandex_frequency.data or "DAILY"
+    if "yandex_payment_delay_weeks" in request.form:
+        marketplace.yandex_payment_delay_weeks = form.yandex_payment_delay_weeks.data if form.yandex_payment_delay_weeks.data is not None else 0
+    if "yandex_currency" in request.form:
+        marketplace.yandex_currency = form.yandex_currency.data or "RUR"
+    if "wb_warehouse_id" in request.form:
+        marketplace.wb_warehouse_id = form.wb_warehouse_id.data
+    if "wb_selling_program" in request.form:
+        marketplace.wb_selling_program = form.wb_selling_program.data or "FBS"
+    if "wb_currency" in request.form:
+        marketplace.wb_currency = form.wb_currency.data or "RUR"
+    if "wb_locale" in request.form:
+        marketplace.wb_locale = form.wb_locale.data or "ru"
     try:
         db.session.commit()
     except IntegrityError:
@@ -423,6 +483,7 @@ def delete_primitive(primitive_id: int) -> None:
 
 
 def _to_int(value) -> int:
+    """Преобразует значение в `int`; `value`; возвращает `int`; ошибка -> 0."""
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -430,6 +491,7 @@ def _to_int(value) -> int:
 
 
 def _to_float(value) -> float:
+    """Преобразует значение в `float`; `value`; возвращает `float`; ошибка -> 0.0."""
     try:
         return float(str(value).replace(",", "."))
     except (TypeError, ValueError):
@@ -500,6 +562,7 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
 
     for offer in root.iter("offer"):
         def get(tag):
+            """Читает текст тега фида; `tag`; возвращает `str | None`."""
             el = offer.find(tag)
             return el.text.strip() if el is not None and el.text else None
 

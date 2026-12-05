@@ -20,6 +20,7 @@ FBS_MAX_FIELDS = (
 
 
 def _sum_commissions(ozon_data: dict | None, fields: tuple[str, ...]) -> Decimal | None:
+    """Суммирует комиссии; `ozon_data: dict | None`, `fields: tuple[str, ...]`; возвращает `Decimal | None`."""
     commissions = (ozon_data or {}).get("commissions") or {}
     total = Decimal(0)
     for field in fields:
@@ -35,12 +36,7 @@ def calculate_fbs_commissions(
     selling_price,
     commission_fbs,
 ) -> tuple[Decimal | None, Decimal | None]:
-    """Возвращает (минимум, максимум) комиссии FBS в рублях.
-
-    Минимум и максимум различаются только полями логистики; процент продажи
-    берётся из хранимой доли (0.51 для 51%). Если не хватает хотя бы одного
-    слагаемого, возвращается (None, None).
-    """
+    """Считает мин/макс FBS, ₽; `ozon_data`, `selling_price`, `commission_fbs` доли; возвращает `tuple[Decimal | None, Decimal | None]`; неполные данные -> `(None,None)`."""
     acquiring = as_decimal((ozon_data or {}).get("acquiring"))
     price = as_decimal(selling_price)
     percent = as_decimal(commission_fbs)

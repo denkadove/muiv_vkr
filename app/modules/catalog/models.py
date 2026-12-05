@@ -1,11 +1,12 @@
 """Модели каталога: категории, товары, маркетплейсы, примитивы."""
 
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from app.extensions import db
 from app.modules.catalog.commission import calculate_fbs_commissions
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
+from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
 from app.modules.catalog.values import as_decimal
 
@@ -49,54 +50,77 @@ class ProductMarketplace(db.Model):
     ozon_error = db.Column(db.String(255), nullable=True)
     ozon_fbs_stock = db.Column(db.Integer, nullable=True)
 
+    # Данные интеграции с Яндекс.Маркетом для связи товара и магазина.
+    yandex_stock = db.Column(db.Integer, nullable=True)
+    yandex_data = db.Column(db.JSON, nullable=True)
+    yandex_agency_commission = db.Column(db.Numeric(10, 2), nullable=True)
+    yandex_total_tariffs = db.Column(db.Numeric(10, 2), nullable=True)
+    yandex_updated_at = db.Column(db.DateTime, nullable=True)
+    yandex_error = db.Column(db.String(255), nullable=True)
+
+    # Данные интеграции с Wildberries для связи товара и магазина.
+    wb_chrt_id = db.Column(db.Integer, nullable=True)
+    wb_stock = db.Column(db.Integer, nullable=True)
+    wb_data = db.Column(db.JSON, nullable=True)
+    wb_commission_percent = db.Column(db.Numeric(10, 4), nullable=True)
+    wb_updated_at = db.Column(db.DateTime, nullable=True)
+    wb_error = db.Column(db.String(255), nullable=True)
+
     product = db.relationship("Product", back_populates="marketplace_links")
     marketplace = db.relationship("Marketplace", back_populates="product_links")
 
     def price_for_marketplace(self) -> Decimal | None:
-        """Цена продажи товара в USD для магазина связи.
-
-        Особенности: тип «Озон» — `price_ozon`, «Яндекс» — `price_yandex`,
-        «ВБ»/«WB» — `price_wb`; без товара, магазина или известного типа — None.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: цена в USD или None.
-
-        Исключения:
-            нет.
-        """
+        """Возвращает цену продажи в USD; аргументы нет; возвращает `Decimal | None`."""
         if self.product is None or self.marketplace is None:
             return None
         marketplace_type = self.marketplace.marketplace_type
         if marketplace_type == OZON_MARKETPLACE_TYPE:
             return as_decimal(self.product.price_ozon)
-        if marketplace_type == "Яндекс":
+        if marketplace_type == YANDEX_MARKETPLACE_TYPE:
             return as_decimal(self.product.price_yandex)
         if marketplace_type in ("ВБ", "WB"):
             return as_decimal(self.product.price_wb)
         return None
 
     def _fbs_commission(self, index: int) -> Decimal | None:
-        """Итоговая комиссия FBS в рублях; цена товара переводится из USD.
+        """Считает комиссию FBS, ₽; `index: int` 0/1; возвращает `Decimal | None`."""
+        if self.marketplace is None:
+            return None
 
-        Особенности: считается только для магазинов типа «Озон»; цена — своя
-        для магазина; без магазина или данных комиссии возвращается None;
-        `index=0` — минимум, `index=1` — максимум.
+        marketplace_type = self.marketplace.marketplace_type
+        if marketplace_type == YANDEX_MARKETPLACE_TYPE:
+            total = as_decimal(self.yandex_total_tariffs)
+            if total is None:
+                return None
+            if index in (0, 1):
+                return total
+            return None
 
-        Аргументы:
-            index: int — 0 минимум, 1 максимум.
+        if marketplace_type in ("WB", "ВБ"):
+            percent = as_decimal(self.wb_commission_percent)
+            price = self.price_for_marketplace()
+            rate = get_exchange_rate()
+            subject_id = self.product.wb_subject_id if self.product is not None else None
+            if subject_id is None or subject_id < 1:
+                return None
+            rub_price = usd_to_rub(price, rate)
+            if (
+                percent is None
+                or rub_price is None
+                or not percent.is_finite()
+                or not rub_price.is_finite()
+                or percent < 0
+            ):
+                return None
+            commission = (rub_price * percent / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if index in (0, 1):
+                return commission
+            return None
 
-        Возвращает:
-            Decimal | None: комиссия FBS в рублях или None.
-
-        Исключения:
-            нет.
-        """
-        if self.marketplace is None or self.marketplace.marketplace_type != OZON_MARKETPLACE_TYPE:
+        if marketplace_type != OZON_MARKETPLACE_TYPE:
             # TODO: расчёт комиссии по магазину
             return None
+
         rate = get_exchange_rate()
         price = self.price_for_marketplace()
         rub_price = usd_to_rub(price, rate)
@@ -106,54 +130,17 @@ class ProductMarketplace(db.Model):
 
     @property
     def fbs_commission_min(self) -> Decimal | None:
-        """Минимальная итоговая комиссия FBS, ₽; None, если не посчитать.
-
-        Особенности: только для магазинов типа «Озон»; `_fbs_commission(0)`.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: минимальная комиссия FBS в рублях или None.
-
-        Исключения:
-            нет.
-        """
+        """Минимальная комиссия FBS, ₽; аргументы нет; возвращает `Decimal | None`."""
         return self._fbs_commission(0)
 
     @property
     def fbs_commission_max(self) -> Decimal | None:
-        """Максимальная итоговая комиссия FBS, ₽; None, если не посчитать.
-
-        Особенности: только для магазинов типа «Озон»; `_fbs_commission(1)`.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: максимальная комиссия FBS в рублях или None.
-
-        Исключения:
-            нет.
-        """
+        """Максимальная комиссия FBS, ₽; аргументы нет; возвращает `Decimal | None`."""
         return self._fbs_commission(1)
 
     @property
     def markup_min_usd(self) -> Decimal | None:
-        """Минимальная наценка в $ (при максимальной комиссии).
-
-        Особенности: цена продажи — своя для магазина; комиссия в $ через
-        `rub_to_usd`; `None -> None`, округление 0.01.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: минимальная наценка в USD или None.
-
-        Исключения:
-            нет.
-        """
+        """Минимальная наценка в USD; аргументы нет; возвращает `Decimal | None`."""
         rate = get_exchange_rate()
         selling = self.price_for_marketplace()
         cost = as_decimal(self.product.cost_price) if self.product else None
@@ -164,20 +151,7 @@ class ProductMarketplace(db.Model):
 
     @property
     def markup_max_usd(self) -> Decimal | None:
-        """Максимальная наценка в $ (при минимальной комиссии).
-
-        Особенности: цена продажи — своя для магазина; комиссия в $ через
-        `rub_to_usd`; `None -> None`, округление 0.01.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: максимальная наценка в USD или None.
-
-        Исключения:
-            нет.
-        """
+        """Максимальная наценка в USD; аргументы нет; возвращает `Decimal | None`."""
         rate = get_exchange_rate()
         selling = self.price_for_marketplace()
         cost = as_decimal(self.product.cost_price) if self.product else None
@@ -188,20 +162,7 @@ class ProductMarketplace(db.Model):
 
     @property
     def markup_min_percent(self) -> Decimal | None:
-        """Минимальная наценка в % от цены входа.
-
-        Особенности: `value/cost*100`; `None -> None`, `cost==0 -> None`,
-        округление 0.01.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: минимальная наценка в процентах или None.
-
-        Исключения:
-            нет.
-        """
+        """Минимальная наценка в % от цены входа; аргументы нет; возвращает `Decimal | None`."""
         cost = as_decimal(self.product.cost_price) if self.product else None
         value = self.markup_min_usd
         if cost is None or cost == 0 or value is None:
@@ -210,20 +171,7 @@ class ProductMarketplace(db.Model):
 
     @property
     def markup_max_percent(self) -> Decimal | None:
-        """Максимальная наценка в % от цены входа.
-
-        Особенности: `value/cost*100`; `None -> None`, `cost==0 -> None`,
-        округление 0.01.
-
-        Аргументы:
-            нет.
-
-        Возвращает:
-            Decimal | None: максимальная наценка в процентах или None.
-
-        Исключения:
-            нет.
-        """
+        """Максимальная наценка в % от цены входа; аргументы нет; возвращает `Decimal | None`."""
         cost = as_decimal(self.product.cost_price) if self.product else None
         value = self.markup_max_usd
         if cost is None or cost == 0 or value is None:
@@ -252,6 +200,11 @@ class Product(db.Model):
     price_ozon = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
     price_yandex = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
     price_wb = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
+    # Категория товара в Яндекс.Маркете.
+    yandex_category_id = db.Column(db.Integer, nullable=True)
+    # Категория/подкатегория товара в Wildberries для расчёта комиссии.
+    wb_subject_id = db.Column(db.Integer, nullable=True)
+    wb_parent_id = db.Column(db.Integer, nullable=True)
     # Совместимый alias на price_ozon для нетронутого отчёта, /products, формы и сидинга.
     selling_price = db.synonym("price_ozon")
     weight = db.Column(db.Float, nullable=True)
@@ -277,7 +230,7 @@ class Product(db.Model):
 
     @property
     def cost_price(self):
-        """Цена входа: сумма цен примитивов с учётом количества."""
+        """Цена входа: сумма цен примитивов с учётом количества; аргументы нет; возвращает `float`."""
         total = 0
         for primitive in self.primitives:
             # quantity хранится в association, но relationship не даёт прямой доступ;
@@ -293,6 +246,7 @@ class Product(db.Model):
         return round(total, 2)
 
     def _warehouse_stock(self, attr: str) -> int:
+        """Остаток склада по лимитирующему примитиву; `attr: str`; возвращает `int`."""
         if not self.primitives:
             return 0
         values = []
@@ -310,29 +264,36 @@ class Product(db.Model):
 
     @property
     def stock_spb_tp(self):
+        """Остаток на складе SPB TP; аргументы нет; возвращает `int`."""
         return self._warehouse_stock("stock_spb_tp")
 
     @property
     def stock_msk(self):
+        """Остаток на складе МСК; аргументы нет; возвращает `int`."""
         return self._warehouse_stock("stock_msk")
 
     @property
     def stock_spb_osh(self):
+        """Остаток на складе SPB OSH; аргументы нет; возвращает `int`."""
         return self._warehouse_stock("stock_spb_osh")
 
     @property
     def stock_spb_svh(self):
+        """Остаток на складе SPB SVH; аргументы нет; возвращает `int`."""
         return self._warehouse_stock("stock_spb_svh")
 
     @property
     def stock_spb_bsho(self):
+        """Остаток на складе SPB BSHO; аргументы нет; возвращает `int`."""
         return self._warehouse_stock("stock_spb_bsho")
 
     @property
     def marketplaces(self):
+        """Связанные маркетплейсы; аргументы нет; возвращает `list[Marketplace]`."""
         return [link.marketplace for link in self.marketplace_links]
 
     def marketplace_status(self, marketplace_id):
+        """Статус связи; `marketplace_id: int`; возвращает `str | None`."""
         for link in self.marketplace_links:
             if link.marketplace_id == marketplace_id:
                 return link.status
@@ -340,6 +301,7 @@ class Product(db.Model):
 
     @property
     def marketplace_status_map(self):
+        """Карта статусов по маркетплейсам; аргументы нет; возвращает `dict`."""
         result = {}
         for link in self.marketplace_links:
             if link.marketplace:
@@ -370,10 +332,23 @@ class Marketplace(db.Model):
     short_name = db.Column(db.String(50), nullable=True)
     marketplace_type = db.Column(db.String(50), nullable=False, default="Яндекс")
     description = db.Column(db.Text)
-    api_key = db.Column(db.String(255), nullable=True, unique=True)
+    # WB-токены могут быть длиннее 255; храним сырой ключ без обрезки.
+    api_key = db.Column(db.Text, nullable=True, unique=True)
     # Ozon требует два заголовка: Client-Id и Api-Key
     client_id = db.Column(db.String(255), nullable=True)
     acquiring_percent = db.Column(db.Numeric(5, 4), nullable=True)
+    # Параметры подключения и тарифов Яндекс.Маркета.
+    yandex_campaign_id = db.Column(db.Integer, nullable=True)
+    yandex_business_id = db.Column(db.Integer, nullable=True)
+    yandex_selling_program = db.Column(db.String(20), nullable=False, default="FBS", server_default="FBS")
+    yandex_frequency = db.Column(db.String(20), nullable=False, default="DAILY", server_default="DAILY")
+    yandex_payment_delay_weeks = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    yandex_currency = db.Column(db.String(3), nullable=False, default="RUR", server_default="RUR")
+    # Параметры подключения Wildberries; API-ключ хранится в общем api_key.
+    wb_warehouse_id = db.Column(db.Integer, nullable=True)
+    wb_selling_program = db.Column(db.String(20), nullable=False, default="FBS", server_default="FBS")
+    wb_currency = db.Column(db.String(3), nullable=False, default="RUR", server_default="RUR")
+    wb_locale = db.Column(db.String(5), nullable=False, default="ru", server_default="ru")
     product_links = db.relationship("ProductMarketplace", back_populates="marketplace", cascade="all, delete-orphan")
 
 
@@ -417,20 +392,25 @@ class Primitive(db.Model):
 
     @property
     def stock_spb_tp(self):
+        """Остаток на складе SPB TP; аргументы нет; возвращает `int`."""
         return max(0, self.remainder_ism_spb_tp_73 - self.remainder_ism_spb_tp_reserve_73)
 
     @property
     def stock_msk(self):
+        """Остаток на складе МСК; аргументы нет; возвращает `int`."""
         return max(0, self.remainder_msk_salarevo_278 - self.remainder_msk_salarevo_reserve_278)
 
     @property
     def stock_spb_osh(self):
+        """Остаток на складе SPB OSH; аргументы нет; возвращает `int`."""
         return max(0, self.remainder_osha_spb_tp_305 - self.remainder_osha_spb_tp_reserve_305)
 
     @property
     def stock_spb_svh(self):
+        """Остаток на складе SPB SVH; аргументы нет; возвращает `int`."""
         return max(0, self.remainder_svh_179 - self.remainder_svh_reserve_179)
 
     @property
     def stock_spb_bsho(self):
+        """Остаток на складе SPB BSHO; аргументы нет; возвращает `int`."""
         return max(0, self.remainder_bsho_spb_tp_2 - self.remainder_bsho_spb_tp_reserve_2)

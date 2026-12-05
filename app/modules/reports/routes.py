@@ -97,7 +97,6 @@ def report_create():
         db.session.commit()
 
         return redirect(url_for("reports.reports_list"))
-        return redirect(url_for("reports.reports_list"))
 
     return render_template("reports/create.html", form=form, reports=REPORTS)
 

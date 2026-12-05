@@ -12,6 +12,7 @@
 
     let pendingForm = null;
 
+    /** Открывает модальное подтверждение; `@param {HTMLFormElement} form` форма; `@returns {void}`. */
     function openModal(form) {
         pendingForm = form;
         text.textContent = form.dataset.confirm || "Вы уверены?";
@@ -21,6 +22,7 @@
         cancelButton.focus();
     }
 
+    /** Закрывает модалку и сбрасывает форму; `@returns {void}`. */
     function closeModal() {
         modal.classList.remove("is-open");
         pendingForm = null;

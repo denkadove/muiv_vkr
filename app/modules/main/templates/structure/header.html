@@ -41,7 +41,8 @@
     {% endif %}
 {% endwith %}
 
-{% if exchange_rate is none %}
+{# Сообщение о курсе доллара — только в админке, не на фронте. #}
+{% if exchange_rate is none and (is_admin or is_manager) %}
 <div class="alert alert-error" role="alert">
     Не задан курс доллара — цены не отображаются.
     <a href="{{ url_for('settings.settings_edit') }}">Задать курс</a>

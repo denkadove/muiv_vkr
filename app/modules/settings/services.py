@@ -5,12 +5,13 @@ from app.modules.settings.models import Setting
 
 
 def get_setting(key: str, default: str | None = None) -> str | None:
+    """Читает настройку; `key: str`, `default`; возвращает `str | None`."""
     setting = db.session.get(Setting, key)
     return setting.value if setting else default
 
 
 def set_setting(key: str, value: str | float | None) -> None:
-    """Сохраняет настройку; числовые значения хранятся строкой."""
+    """Сохраняет настройку; `key`, `value`; возвращает `None`; числа -> строка."""
     stored = None if value is None else str(value)
     setting = db.session.get(Setting, key)
     if setting is None:
@@ -21,7 +22,7 @@ def set_setting(key: str, value: str | float | None) -> None:
 
 
 def get_float_setting(key: str, default: float | None = None) -> float | None:
-    """Читает числовую настройку; возвращает default при пустом/битом значении."""
+    """Читает `float`; `key`, `default`; возвращает `float | None`; пусто/бито -> `default`."""
     raw = get_setting(key)
     if raw is None or raw == "":
         return default

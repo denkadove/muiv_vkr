@@ -14,6 +14,7 @@ from app.modules.auth.services import create_user
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login() -> Response | str:
+    """Обрабатывает вход; аргументы нет; возвращает `Response | str`."""
     if current_user.is_authenticated:
         return redirect(url_for("profile"))
 
@@ -40,6 +41,7 @@ def login() -> Response | str:
 
 @auth_bp.route("/logout")
 def logout() -> Response:
+    """Завершает сессию и чистит impersonation; аргументы нет; возвращает `Response`."""
     logout_user()
     session.pop("impersonator_id", None)
     session.pop("impersonated_user_id", None)
@@ -49,6 +51,7 @@ def logout() -> Response:
 
 @auth_bp.route("/registration", methods=["GET", "POST"])
 def register() -> Response | str:
+    """Регистрирует пользователя; аргументы нет; возвращает `Response | str`."""
     form = RegisterForm()
 
     if form.validate_on_submit():
@@ -66,7 +69,7 @@ def register() -> Response | str:
 
 @auth_bp.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password() -> Response | str:
-    """Запрос на восстановление пароля."""
+    """Запрашивает восстановление пароля; аргументы нет; возвращает `Response | str`."""
     from flask import request
     from flask_mail import Message
 
@@ -95,7 +98,7 @@ def forgot_password() -> Response | str:
 
 @auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token: str) -> Response | str:
-    """Сброс пароля по токену."""
+    """Сбрасывает пароль по токену; `token: str`; возвращает `Response | str`."""
     from datetime import timedelta
 
     from flask import request

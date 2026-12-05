@@ -13,6 +13,7 @@ class MarketplaceStatusForm(FlaskForm):
 
     marketplace_id = HiddenField()
     external_offer_id = StringField("Offer ID", validators=[Length(max=255, message="Не более 255 символов.")])
+    wb_chrt_id = IntegerField("chrtId WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     status = SelectField("Статус", choices=[
         ("v", "Размещён"),
         ("o", "На модерации"),
@@ -28,6 +29,7 @@ class PrimitiveLineForm(FlaskForm):
     quantity = IntegerField("Кол-во", validators=[DataRequired(message="Поле обязательно для заполнения."), NumberRange(min=1, message="Значение должно быть не меньше 1.")], default=1)
 
     def validate_primitive_id(self, field):
+        """Проверяет и нормализует примитив; `field`; возвращает `None`; ошибка -> `ValidationError`."""
         value = (field.data or "").strip()
         if not value:
             raise ValidationError("Выберите примитив из списка.")
@@ -61,6 +63,11 @@ class ProductForm(FlaskForm):
     price_ozon = DecimalField("Цена на Озон, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     price_yandex = DecimalField("Цена на Яндекс, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     price_wb = DecimalField("Цена на ВБ, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
+    # Категория Яндекс Маркета; пустое значение допускается.
+    yandex_category_id = IntegerField("ID категории Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    # Категория Wildberries для комиссии kgvpMarketplace.
+    wb_subject_id = IntegerField("ID подкатегории WB (subjectID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    wb_parent_id = IntegerField("ID родительской категории WB (parentID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     weight = FloatField("Вес, кг", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     length = FloatField("Длина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     width = FloatField("Ширина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
@@ -107,8 +114,33 @@ class MarketplaceForm(FlaskForm):
         ("Яндекс", "Яндекс"),
         ("Озон", "Озон"),
         ("WB", "WB"),
+        ("ВБ", "ВБ"),
     ], validators=[DataRequired(message="Поле обязательно для заполнения.")])
-    api_key = StringField("Api-ключ", validators=[DataRequired(message="Поле обязательно для заполнения."), Length(max=255, message="Не более 255 символов.")])
+    # Api-ключ необязателен для всех типов магазинов; пустая строка сохраняется как NULL.
+    api_key = StringField("Api-ключ", validators=[Optional()])
     client_id = StringField("Client-Id (Ozon)", validators=[Optional(), Length(max=255, message="Не более 255 символов.")])
+    # Параметры Яндекс Маркета; пустые необязательные поля остаются пустыми, обязательные поля БД заполняются дефолтами.
+    yandex_campaign_id = IntegerField("ID кампании Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    yandex_business_id = IntegerField("ID бизнеса Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    yandex_selling_program = SelectField("Модель работы Яндекс Маркета", choices=[
+        ("FBS", "FBS"),
+        ("FBY", "FBY"),
+        ("DBS", "DBS"),
+        ("EXPRESS", "EXPRESS"),
+        ("LAAS", "LAAS"),
+    ], default="FBS")
+    yandex_frequency = SelectField("Частота расчёта Яндекс Маркета", choices=[
+        ("DAILY", "DAILY"),
+        ("WEEKLY", "WEEKLY"),
+        ("BIWEEKLY", "BIWEEKLY"),
+        ("MONTHLY", "MONTHLY"),
+    ], default="DAILY")
+    yandex_payment_delay_weeks = IntegerField("Отсрочка платежа, недели", default=0, validators=[Optional(), NumberRange(min=0, max=4, message="Значение должно быть от 0 до 4.")])
+    yandex_currency = StringField("Валюта Яндекс Маркета", default="RUR", validators=[Optional(), Length(max=3, message="Не более 3 символов.")])
+    # Параметры Wildberries; API-ключ WB хранится в api_key.
+    wb_warehouse_id = IntegerField("ID склада WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    wb_selling_program = SelectField("Модель работы WB", choices=[("FBS", "FBS"), ("FBW", "FBW")], default="FBS")
+    wb_currency = StringField("Валюта WB", default="RUR", validators=[Optional(), Length(max=3, message="Не более 3 символов.")])
+    wb_locale = StringField("Язык WB", default="ru", validators=[Optional(), Length(max=5, message="Не более 5 символов.")])
     description = TextAreaField("Описание")
     submit = SubmitField("Сохранить")

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.constants import MARKETPLACE_TYPE_CHECK, WB_MARKETPLACE_TYPE
 from app.extensions import db
 from app.modules.catalog.commission import calculate_fbs_commissions
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
@@ -77,7 +78,7 @@ class ProductMarketplace(db.Model):
             return as_decimal(self.product.price_ozon)
         if marketplace_type == YANDEX_MARKETPLACE_TYPE:
             return as_decimal(self.product.price_yandex)
-        if marketplace_type == "WB":
+        if marketplace_type == WB_MARKETPLACE_TYPE:
             return as_decimal(self.product.price_wb)
         return None
 
@@ -95,7 +96,7 @@ class ProductMarketplace(db.Model):
                 return total
             return None
 
-        if marketplace_type == "WB":
+        if marketplace_type == WB_MARKETPLACE_TYPE:
             percent = as_decimal(self.wb_commission_percent)
             price = self.price_for_marketplace()
             rate = get_exchange_rate()
@@ -331,7 +332,7 @@ class Marketplace(db.Model):
     # Только три типа маркетплейсов; `ВБ` нормализовано в `WB`.
     __table_args__ = (
         db.CheckConstraint(
-            "marketplace_type IN ('Озон', 'Яндекс', 'WB')",
+            MARKETPLACE_TYPE_CHECK,
             name="ck_marketplaces_marketplace_type",
         ),
     )

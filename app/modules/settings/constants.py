@@ -1,18 +1,17 @@
-"""Константы приложения (в будущем могут стать настройками из БД)."""
+"""Константы настроек; общие константы реэкспортируются из `app.constants`."""
 
-from typing import Final
+from app.constants import (
+    ADMIN_GROUP_ID,
+    DEFAULT_CATEGORY_NAME,
+    GROUP_CHOICES,
+    MANAGER_GROUP_ID,
+    USER_GROUP_ID,
+)
 
-# Группы пользователей
-ADMIN_GROUP_ID: Final[int] = 1
-USER_GROUP_ID: Final[int] = 2
-MANAGER_GROUP_ID: Final[int] = 3
-
-# Категория по умолчанию
-DEFAULT_CATEGORY_NAME: Final[str] = "Без категории"
-
-# Варианты выбора
-GROUP_CHOICES: list[tuple[int, str]] = [
-    (ADMIN_GROUP_ID, "Администратор"),
-    (MANAGER_GROUP_ID, "Менеджер"),
-    (USER_GROUP_ID, "Пользователь"),
+__all__ = [
+    "ADMIN_GROUP_ID",
+    "USER_GROUP_ID",
+    "MANAGER_GROUP_ID",
+    "DEFAULT_CATEGORY_NAME",
+    "GROUP_CHOICES",
 ]

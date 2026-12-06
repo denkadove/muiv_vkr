@@ -2,6 +2,7 @@
 
 from flask_wtf import FlaskForm
 
+from app.constants import MARKETPLACE_TYPE_CHOICES
 from app.extensions import db
 from wtforms import BooleanField, DecimalField, FloatField, HiddenField, IntegerField, StringField, SubmitField, TextAreaField, SelectField, FieldList, FormField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, URL, ValidationError
@@ -111,11 +112,7 @@ class MarketplaceForm(FlaskForm):
     """Создание и редактирование маркетплейса."""
 
     name = StringField("Название", validators=[DataRequired(message="Поле обязательно для заполнения."), Length(max=255, message="Не более 255 символов.")])
-    marketplace_type = SelectField("Тип магазина", choices=[
-        ("Яндекс", "Яндекс"),
-        ("Озон", "Озон"),
-        ("WB", "WB"),
-    ], validators=[DataRequired(message="Поле обязательно для заполнения.")])
+    marketplace_type = SelectField("Тип магазина", choices=MARKETPLACE_TYPE_CHOICES, validators=[DataRequired(message="Поле обязательно для заполнения.")])
     # Api-ключ необязателен для всех типов магазинов; пустая строка сохраняется как NULL.
     api_key = StringField("Api-ключ", validators=[Optional()])
     client_id = StringField("Client-Id (Ozon)", validators=[Optional(), Length(max=255, message="Не более 255 символов.")])

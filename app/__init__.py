@@ -4,6 +4,7 @@ import importlib
 
 from flask import Flask, session
 
+from app.constants import APP_NAME
 from app.extensions import bcrypt, csrf, db, login_manager, mail, migrate
 from app.registry import ADMIN_EXTENSIONS, get_admin_menu
 
@@ -14,6 +15,7 @@ def create_app() -> Flask:
     """Создаёт и настраивает Flask-приложение; аргументы нет; возвращает `Flask`."""
     app = Flask(__name__)
     app.config.from_object("config.Config")
+    app.config["APP_NAME"] = app.config.get("APP_NAME", APP_NAME)
 
     bcrypt.init_app(app)
     db.init_app(app)

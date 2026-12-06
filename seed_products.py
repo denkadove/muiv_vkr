@@ -34,6 +34,7 @@ from app.modules.catalog.models import (
     ProductImage,
     product_primitives,
 )
+from app.constants import DEFAULT_CATEGORY_NAME
 from app.modules.auth.models import User
 from app.modules.feedback.models import Feedback
 
@@ -81,7 +82,7 @@ def get_or_create_shop(name: str, mtype: str, short_name: str) -> Marketplace:
 def get_or_create_category(name: Optional[str]) -> Category:
     """Возвращает существующую или создаёт новую категорию."""
     if not name:
-        name = "Без категории"
+        name = DEFAULT_CATEGORY_NAME
     name = str(name).strip()
     category = Category.query.filter_by(name=name).first()
     if category is None:

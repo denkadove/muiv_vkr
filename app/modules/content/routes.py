@@ -5,6 +5,7 @@ import re
 from flask import flash, redirect, render_template, request, url_for
 
 from app.extensions import db
+from app.constants import DEFAULT_CATEGORY_NAME
 from app.modules.auth.decorators import admin_required
 from app.modules.content import content_bp
 from app.modules.content.forms import ContentCategoryForm, ContentMaterialForm
@@ -17,7 +18,7 @@ def _slugify(value: str) -> str:
     return slug
 
 
-def _category_choices(exclude_id: int | None = None, empty_label: str = "Без категории") -> list[tuple[int, str]]:
+def _category_choices(exclude_id: int | None = None, empty_label: str = DEFAULT_CATEGORY_NAME) -> list[tuple[int, str]]:
     """Список категорий контента + пустой вариант; `exclude_id`, `empty_label`; возвращает `list[tuple[int, str]]`."""
     query = ContentCategory.query.order_by(ContentCategory.name)
     if exclude_id is not None:

@@ -4,13 +4,13 @@ import time
 
 import requests
 
+from app.constants import OZON_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.base import (
     MarketplaceApiError,
     MarketplaceClient,
     MarketplaceCredentials,
 )
 
-OZON_MARKETPLACE_TYPE = "Озон"
 OZON_PRICES_URL = "https://api-seller.ozon.ru/v5/product/info/prices"
 OZON_FBS_STOCKS_URL = "https://api-seller.ozon.ru/v2/product/info/stocks-by-warehouse/fbs"
 OZON_PAGE_SIZE = 1000

@@ -11,15 +11,14 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import request
 from sqlalchemy.exc import IntegrityError
 
+from app.constants import ALLOWED_MARKETPLACE_TYPES, WB_MARKETPLACE_TYPE
 from app.extensions import db
 from app.modules.catalog.forms import CategoryForm, MarketplaceForm, ProductForm
 from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.settings.constants import DEFAULT_CATEGORY_NAME
+from app.modules.settings.services import get_default_category_name
 
-# Единственные допустимые типы маркетплейса;
-ALLOWED_MARKETPLACE_TYPES: tuple[str, ...] = ("Озон", "Яндекс", "WB")
 from app.modules.catalog.models import (
     Category,
     Marketplace,
@@ -219,7 +218,7 @@ def _sync_composition(product_id: int, lines: list) -> None:
 def get_categories() -> list[Category]:
     """Возвращает список категорий в порядке создания."""
     if Category.query.count() == 0:
-        db.session.add(Category(name=DEFAULT_CATEGORY_NAME))
+        db.session.add(Category(name=get_default_category_name()))
         db.session.commit()
     return Category.query.order_by(Category.sort_order, Category.id).all()
 
@@ -251,8 +250,8 @@ def update_category(category_id: int, form: CategoryForm) -> Category:
     category: Category | None = db.session.get(Category, category_id)
     if category is None:
         raise LookupError("Категория не найдена.")
-    if category.name == DEFAULT_CATEGORY_NAME:
-        raise ValueError("Нельзя переименовать категорию «Без категории».")
+    if category.name == get_default_category_name():
+        raise ValueError(f"Нельзя переименовать категорию «{get_default_category_name()}».")
     if (
         Category.query.filter(Category.name == form.name.data, Category.id != category_id)
         .first()
@@ -274,18 +273,18 @@ def update_category(category_id: int, form: CategoryForm) -> Category:
 
 
 def delete_category(category_id: int) -> None:
-    """Удаляет категорию, перенося её товары в «Без категории»."""
+    """Удаляет категорию, перенося её товары в категорию по умолчанию."""
     category: Category | None = db.session.get(Category, category_id)
     if category is None:
         raise LookupError("Категория не найдена.")
-    if category.name == DEFAULT_CATEGORY_NAME:
-        raise ValueError("Нельзя удалить категорию «Без категории».")
+    if category.name == get_default_category_name():
+        raise ValueError(f"Нельзя удалить категорию «{get_default_category_name()}».")
 
     default_category: Category | None = Category.query.filter_by(
-        name=DEFAULT_CATEGORY_NAME
+        name=get_default_category_name()
     ).first()
     if default_category is None:
-        default_category = Category(name=DEFAULT_CATEGORY_NAME)
+        default_category = Category(name=get_default_category_name())
         db.session.add(default_category)
         db.session.flush()
 

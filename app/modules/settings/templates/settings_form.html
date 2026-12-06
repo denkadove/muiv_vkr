@@ -23,6 +23,15 @@
             {% endif %}
         </div>
         <div class="form-group">
+            {{ form.info_category.label(class="form-label") }} {{ form.info_category(class="form-control") }}
+        </div>
+        <div class="form-group">
+            {{ form.changelog_category.label(class="form-label") }} {{ form.changelog_category(class="form-control") }}
+        </div>
+        <div class="form-group">
+            {{ form.default_category_name.label(class="form-label") }} {{ form.default_category_name(class="form-control") }}
+        </div>
+        <div class="form-group">
             {{ form.submit(class="btn btn-primary") }}
         </div>
     </form>

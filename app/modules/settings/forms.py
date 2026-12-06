@@ -10,6 +10,9 @@ class SettingsForm(FlaskForm):
 
     feed_url = StringField("URL фида примитивов", validators=[Optional(), URL(message="Введите корректный URL.")])
     dollar_exchange_rate = FloatField("Курс доллара", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
+    info_category = StringField("Категория информационных страниц", validators=[Optional()])
+    changelog_category = StringField("Категория истории изменений", validators=[Optional()])
+    default_category_name = StringField("Категория товара по умолчанию", validators=[Optional()])
     submit = SubmitField("Сохранить")
 
 

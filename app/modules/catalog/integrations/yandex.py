@@ -4,9 +4,9 @@ import time
 
 import requests
 
+from app.constants import YANDEX_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.base import MarketplaceApiError
 
-YANDEX_MARKETPLACE_TYPE: str = "Яндекс"
 YANDEX_API_BASE_URL: str = "https://api.partner.market.yandex.ru"
 YANDEX_TARIFFS_URL: str = "https://api.partner.market.yandex.ru/v2/tariffs/calculate"
 YANDEX_PAGE_SIZE: int = 200

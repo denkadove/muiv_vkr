@@ -3,12 +3,14 @@
 import os
 import secrets
 
+from app.constants import APP_NAME as DEFAULT_APP_NAME
+
 
 class Config:
     """Параметры приложения (подключается через from_object)."""
 
     # Название, отображается в шапке и заголовке страниц
-    APP_NAME = "Консоль менеджера"
+    APP_NAME = DEFAULT_APP_NAME
     # URI базы данных, переопределяется переменной окружения
     SQLALCHEMY_DATABASE_URI = (
         os.environ.get("SQLALCHEMY_DATABASE_URI") or "sqlite:///site.db"

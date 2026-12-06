@@ -3,13 +3,13 @@
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from app.constants import CHANGELOG_CATEGORY, INFO_CATEGORY
+from app.modules.settings.services import get_changelog_category, get_info_category
 from app.extensions import db
 from app.modules.settings.constants import ADMIN_GROUP_ID
 
 from app.modules.catalog.models import Product
 
-CHANGELOG_CATEGORY = "Обновление функционала"
-INFO_CATEGORY = "Информация"
 
 
 def _render_info_page(slug: str, template: str = "page.html"):
@@ -21,7 +21,7 @@ def _render_info_page(slug: str, template: str = "page.html"):
         .join(ContentCategory, ContentMaterial.category_id == ContentCategory.id)
         .filter(ContentMaterial.active.is_(True))
         .filter(ContentMaterial.slug == slug)
-        .filter(ContentCategory.name == INFO_CATEGORY)
+        .filter(ContentCategory.name == get_info_category())
         .first()
     )
     return render_template(template, material=material)
@@ -74,7 +74,7 @@ def register_routes(app: Flask) -> None:
             ContentMaterial.query
             .join(ContentCategory, ContentMaterial.category_id == ContentCategory.id)
             .filter(ContentMaterial.active.is_(True))
-            .filter(ContentCategory.name == CHANGELOG_CATEGORY)
+            .filter(ContentCategory.name == get_changelog_category())
             .order_by(ContentMaterial.created_at.desc(), ContentMaterial.id.desc())
             .all()
         )

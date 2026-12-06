@@ -6,6 +6,7 @@ from flask_login import current_user, login_required
 from app.constants import CHANGELOG_CATEGORY, INFO_CATEGORY
 from app.modules.settings.services import get_changelog_category, get_info_category
 from app.extensions import db
+from app.modules.auth.decorators import manager_required
 from app.modules.settings.constants import ADMIN_GROUP_ID
 
 from app.modules.catalog.models import Product
@@ -81,6 +82,7 @@ def register_routes(app: Flask) -> None:
         return render_template("changelog.html", materials=materials)
 
     @app.route("/products")
+    @manager_required
     def products_public() -> str:
         """Отдаёт публичный каталог товаров с пагинацией; аргументы нет; возвращает `str`."""
         page = request.args.get("page", 1, type=int)

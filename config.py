@@ -1,10 +1,21 @@
 """Конфигурация приложения."""
 
 import os
-import secrets
 
 from app.constants import APP_NAME as DEFAULT_APP_NAME
-from app.constants import DEFAULT_DATABASE_URI
+
+
+def _required_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"{name} должен быть импортирован при запуске")
+
+    lowered = value.lower()
+    if value in {"...", "secret", "password", "muiv"}:
+        raise RuntimeError(f"{name} содержит значение")
+    if "change_me" in lowered or "muiv:muiv" in lowered:
+        raise RuntimeError(f"{name} содержит значение")
+    return value
 
 
 class Config:
@@ -12,13 +23,8 @@ class Config:
 
     # Название, отображается в шапке и заголовке страниц
     APP_NAME = DEFAULT_APP_NAME
-    # URI базы данных, переопределяется переменной окружения
-    SQLALCHEMY_DATABASE_URI = (
-        os.environ.get("SQLALCHEMY_DATABASE_URI") or DEFAULT_DATABASE_URI
-    )
-    # Ключ подписи сессий и CSRF. Без SECRET_KEY генерируется случайный ключ:
-    # сессии сбрасываются при перезапуске, но в коде нет известного dev-ключа.
-    SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+    SQLALCHEMY_DATABASE_URI = _required_env("SQLALCHEMY_DATABASE_URI")
+    SECRET_KEY = _required_env("SECRET_KEY")
 
     # Настройки почты (для восстановления пароля)
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "localhost")

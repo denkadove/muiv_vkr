@@ -46,8 +46,6 @@
 
 ```sh
 cp .env.example .env
-# Замените placeholders; POSTGRES_PASSWORD генерировать случайным.
-
 docker compose up -d db
 docker compose ps
 ```
@@ -58,15 +56,12 @@ PostgreSQL работает в UTC. `.env` не коммитить.
 
 ### Подключение Flask
 
-Flask запускается на хосте. Поставьте зависимости из `requirements.txt`, затем задайте окружение.
-Если `.env` не читается Flask, загрузите его через `set -a; source .env; set +a` или экспортируйте переменные вручную.
+Flask запускается на хосте. Поставьте зависимости из `requirements.txt` затем задайте окружение
++перед запуском
 
 ```sh
 pip install -r requirements.txt
 export FLASK_APP=app.py
-export SECRET_KEY='...'
-export SQLALCHEMY_DATABASE_URI='postgresql+psycopg://muiv:PASSWORD@localhost:5432/muiv'
-# При POSTGRES_PORT != 5432 укажите этот порт в URI.
 
 flask db upgrade
 flask run

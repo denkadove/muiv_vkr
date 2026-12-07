@@ -582,6 +582,9 @@ def marketplace_edit(marketplace_id: int) -> Response | str:
         return redirect(url_for("catalog.marketplaces_list"))
 
     form = MarketplaceForm(obj=marketplace)
+    if request.method == "GET":
+        form.api_key.data = ""        # не выводить текущий ключ в HTML
+        form.clear_api_key.data = False
     requested_tab = request.form.get("tab", request.args.get("tab", "main"))
     tab = _marketplace_tab(requested_tab, form.marketplace_type.data)
     if form.validate_on_submit():

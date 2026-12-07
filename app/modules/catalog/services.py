@@ -401,8 +401,11 @@ def update_marketplace(marketplace_id: int, form: MarketplaceForm) -> Marketplac
     marketplace.description = form.description.data
 
     # Conditional rendering не очищает скрытые/неотображаемые поля при POST.
-    if "api_key" in request.form:
-        marketplace.api_key = (form.api_key.data or "").strip() or None
+    if form.clear_api_key.data:
+        marketplace.api_key = None
+    elif (form.api_key.data or "").strip():
+        marketplace.api_key = (form.api_key.data or "").strip()
+    # Пустое api_key + clear_api_key=false не меняет сохранённый ключ.
     if "client_id" in request.form:
         marketplace.client_id = (form.client_id.data or "").strip() or None
     if "yandex_campaign_id" in request.form:

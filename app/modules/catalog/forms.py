@@ -8,7 +8,7 @@ from app.modules.catalog.constants import (
     PRODUCT_MARKETPLACE_STATUS_CHOICES,
 )
 from app.extensions import db
-from wtforms import BooleanField, DecimalField, FloatField, HiddenField, IntegerField, StringField, SubmitField, TextAreaField, SelectField, FieldList, FormField
+from wtforms import BooleanField, DecimalField, FloatField, HiddenField, IntegerField, PasswordField, StringField, SubmitField, TextAreaField, SelectField, FieldList, FormField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, URL, ValidationError
 from flask_wtf.file import FileField, MultipleFileField
 
@@ -112,8 +112,13 @@ class MarketplaceForm(FlaskForm):
 
     name = StringField("Название", validators=[DataRequired(message="Поле обязательно для заполнения."), Length(max=255, message="Не более 255 символов.")])
     marketplace_type = SelectField("Тип магазина", choices=MARKETPLACE_TYPE_CHOICES, validators=[DataRequired(message="Поле обязательно для заполнения.")])
-    # Api-ключ необязателен для всех типов магазинов; пустая строка сохраняется как NULL.
-    api_key = StringField("Api-ключ", validators=[Optional()])
+    # Пустое поле при редактировании не меняет сохранённый ключ.
+    api_key = PasswordField(
+        "Api-ключ",
+        validators=[Optional()],
+        render_kw={"autocomplete": "Новый пароль"},
+    )
+    clear_api_key = BooleanField("Очистить сохранённый API-ключ")
     client_id = StringField("Client-Id (Ozon)", validators=[Optional(), Length(max=255, message="Не более 255 символов.")])
     # Параметры Яндекс Маркета; пустые необязательные поля остаются пустыми, обязательные поля БД заполняются дефолтами.
     yandex_campaign_id = IntegerField("ID кампании Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])

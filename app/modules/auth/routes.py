@@ -1,5 +1,6 @@
 """Маршруты аутентификации: вход, выход, регистрация."""
 
+import hashlib
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -12,6 +13,10 @@ from app.modules.auth.forms import LoginForm, RegisterForm
 from app.modules.auth.models import PasswordResetToken, User
 from app.modules.auth.services import create_user
 from app.modules.settings.constants import ADMIN_GROUP_ID, MANAGER_GROUP_ID
+
+
+def _reset_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _is_safe_next(target: str) -> bool:
@@ -41,7 +46,14 @@ def login() -> Response | str:
     if form.validate_on_submit():
         user = User.query.filter_by(username=form.username.data).first()
 
-        if user and bcrypt.check_password_hash(user.password, form.password.data):
+        password_ok = False
+        if user is not None and user.password:
+            try:
+                password_ok = bcrypt.check_password_hash(user.password, form.password.data)
+            except ValueError:
+                password_ok = False
+
+        if password_ok and user is not None:
             if not user.active:
                 flash("Ваша учётная запись заблокирована. Обратитесь к администратору.", "error")
                 return render_template("login.html", form=form)
@@ -106,7 +118,7 @@ def forgot_password() -> Response | str:
             import secrets
 
             token = secrets.token_urlsafe(32)
-            reset = PasswordResetToken(user_id=user.id, token=token)
+            reset = PasswordResetToken(user_id=user.id, token_hash=_reset_token_hash(token))
             db.session.add(reset)
             db.session.commit()
             reset_url = url_for("auth.reset_password", token=token, _external=True)
@@ -129,7 +141,7 @@ def reset_password(token: str) -> Response | str:
 
     from flask import request
 
-    reset = PasswordResetToken.query.filter_by(token=token, used=False).first()
+    reset = PasswordResetToken.query.filter_by(token_hash=_reset_token_hash(token), used=False).first()
     if reset is None or (datetime.now(timezone.utc) - reset.created_at).total_seconds() > 3600:
         flash("Ссылка недействительна или истекла.", "error")
         return redirect(url_for("auth.forgot_password"))

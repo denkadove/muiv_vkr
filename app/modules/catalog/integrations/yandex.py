@@ -171,13 +171,13 @@ class YandexMarketClient:
                     headers=headers,
                     timeout=YANDEX_REQUEST_TIMEOUT,
                 )
-            except requests.RequestException as error:
+            except requests.RequestException:
                 if attempt < YANDEX_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 raise MarketplaceApiError(
-                    f"Ошибка запроса к Яндекс Маркету: {error}"
-                ) from error
+                    "Ошибка соединения с Яндекс Маркетом."
+                ) from None
 
             status_code = response.status_code
 
@@ -193,8 +193,7 @@ class YandexMarketClient:
 
             if status_code >= 400:
                 raise MarketplaceApiError(
-                    f"Яндекс Маркет вернул ошибку HTTP {status_code}: "
-                    f"{response.text[:200]}"
+                    f"Яндекс Маркет вернул ошибку HTTP {status_code}"
                 )
 
             try:
@@ -211,7 +210,7 @@ class YandexMarketClient:
 
             if body.get("status") == "ERROR":
                 raise MarketplaceApiError(
-                    f"Яндекс Маркет вернул status=ERROR: {body}"
+                    "Яндекс Маркет вернул status=ERROR; проверьте ключ и права"
                 )
 
             return body

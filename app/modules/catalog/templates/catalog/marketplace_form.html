@@ -64,6 +64,12 @@
                 </div>
                 {% endif %}
             </div>
+            {% if marketplace %}
+            <div class="form-group">
+                {{ form.clear_api_key() }}
+                {{ form.clear_api_key.label(class="form-label") }}
+            </div>
+            {% endif %}
         </div>
 
         {% if is_ozon %}

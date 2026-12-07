@@ -113,13 +113,13 @@ class OzonClient(MarketplaceClient):
                     headers=headers,
                     timeout=OZON_REQUEST_TIMEOUT,
                 )
-            except requests.RequestException as error:
-                raise MarketplaceApiError(f"Ошибка запроса к Ozon: {error}") from error
+            except requests.RequestException:
+                raise MarketplaceApiError("Ошибка соединения с Ozon.") from None
 
             if response.status_code in (401, 403):
                 raise MarketplaceApiError(
-                    f"Ozon отклонил запрос (HTTP {response.status_code}): "
-                    f"{response.text[:200]}. Проверьте Client-Id, Api-Key и права ключа."
+                    f"Ozon отклонил запрос (HTTP {response.status_code}). "
+                    "Проверьте Client-Id, Api-Key и права ключа."
                 )
             if response.status_code == 429 or response.status_code >= 500:
                 if attempt < OZON_MAX_ATTEMPTS - 1:
@@ -130,10 +130,7 @@ class OzonClient(MarketplaceClient):
                     f"(HTTP {response.status_code})."
                 )
             if response.status_code >= 400:
-                raise MarketplaceApiError(
-                    f"Ozon вернул ошибку HTTP {response.status_code}: "
-                    f"{response.text[:200]}"
-                )
+                raise MarketplaceApiError(f"Ozon вернул ошибку HTTP {response.status_code}")
 
             try:
                 body = response.json()

@@ -22,6 +22,7 @@ from app.modules.catalog.constants import (
     WB_MARKETPLACE_TYPE,
     YANDEX_MARKETPLACE_TYPE,
 )
+from app.crypto import EncryptedText
 from app.extensions import db
 from app.modules.catalog.commission import calculate_fbs_commissions
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
@@ -356,8 +357,8 @@ class Marketplace(db.Model):
     short_name = db.Column(db.String(50), nullable=True)
     marketplace_type = db.Column(db.String(50), nullable=False, default="Яндекс")
     description = db.Column(db.Text)
-    # WB-токены могут быть длиннее 255; храним сырой ключ без обрезки.
-    api_key = db.Column(db.Text, nullable=True, unique=True)
+    # API-ключ зашифрован в БД; перед запросом к API он восстанавливается в памяти.
+    api_key = db.Column(EncryptedText, nullable=True, unique=True)
     # Ozon требует два заголовка: Client-Id и Api-Key
     client_id = db.Column(db.String(255), nullable=True)
     acquiring_percent = db.Column(db.Numeric(5, 4), nullable=True)

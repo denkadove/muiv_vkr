@@ -5,8 +5,7 @@ from typing import Final
 # Название приложения.
 APP_NAME: Final[str] = "Консоль менеджера"
 
-# База данных по умолчанию.
-DEFAULT_DATABASE_URI: Final[str] = "postgresql+psycopg://muiv:muiv@localhost:5432/muiv"
+# Подключение к БД задаётся внешним окружением, без встроенных credentials.
 
 # Группы пользователей.
 ADMIN_GROUP_ID: Final[int] = 1

@@ -78,11 +78,11 @@ class WildberriesMarketClient:
                     headers=headers,
                     timeout=WB_REQUEST_TIMEOUT,
                 )
-            except requests.RequestException as error:
+            except requests.RequestException:
                 if attempt < WB_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
-                raise MarketplaceApiError(f"Ошибка запроса к Wildberries: {error}") from error
+                raise MarketplaceApiError("Ошибка соединения с Wildberries.") from None
 
             status_code = response.status_code
             if status_code == 429 or status_code >= 500:
@@ -92,7 +92,7 @@ class WildberriesMarketClient:
                 raise MarketplaceApiError(f"Wildberries не ответил после {WB_MAX_ATTEMPTS} попыток (HTTP {status_code}).")
 
             if status_code >= 400:
-                raise MarketplaceApiError(f"Wildberries вернул ошибку HTTP {status_code}: {response.text[:200]}")
+                raise MarketplaceApiError(f"Wildberries вернул ошибку HTTP {status_code}")
 
             try:
                 body = response.json()

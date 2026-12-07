@@ -85,7 +85,7 @@ class ProductMarketplace(db.Model):
     # WB per-link: свои для каждого маркетплейса/магазина; заполняются только для WB.
     wb_subject_id = db.Column(db.Integer, nullable=True)  # subjectID WB, для комиссии
     wb_parent_id = db.Column(db.Integer, nullable=True)  # parentID WB
-    wb_chrt_id = db.Column(db.Integer, nullable=True)  # chrtId WB для этой связи
+    wb_chrt_id = db.Column(db.BigInteger, nullable=True)  # chrtId WB для этой связи
 
     product = db.relationship("Product", back_populates="marketplace_links")
     marketplace = db.relationship("Marketplace", back_populates="product_links")

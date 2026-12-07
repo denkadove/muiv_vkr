@@ -4,6 +4,7 @@ import os
 import secrets
 
 from app.constants import APP_NAME as DEFAULT_APP_NAME
+from app.constants import DEFAULT_DATABASE_URI
 
 
 class Config:
@@ -13,7 +14,7 @@ class Config:
     APP_NAME = DEFAULT_APP_NAME
     # URI базы данных, переопределяется переменной окружения
     SQLALCHEMY_DATABASE_URI = (
-        os.environ.get("SQLALCHEMY_DATABASE_URI") or "sqlite:///site.db"
+        os.environ.get("SQLALCHEMY_DATABASE_URI") or DEFAULT_DATABASE_URI
     )
     # Ключ подписи сессий и CSRF. Без SECRET_KEY генерируется случайный ключ:
     # сессии сбрасываются при перезапуске, но в коде нет известного dev-ключа.

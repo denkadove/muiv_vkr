@@ -39,3 +39,35 @@
 в `CLIENTS` в `app/modules/catalog/integrations/__init__.py`.
 
 После обновления схемы примените миграции: `flask db upgrade`.
+
+## PostgreSQL в Docker
+
+### Запуск PostgreSQL
+
+```sh
+cp .env.example .env
+# Замените placeholders; POSTGRES_PASSWORD генерировать случайным.
+
+docker compose up -d db
+docker compose ps
+```
+
+Docker-контейнер использует `postgres:16-alpine`, база/пользователь по умолчанию — `muiv`.
+Данные хранятся в persistent volume `postgres_data`. `POSTGRES_PORT` задаёт порт на хосте (по умолчанию `5432`).
+PostgreSQL работает в UTC. `.env` не коммитить.
+
+### Подключение Flask
+
+Flask запускается на хосте. Поставьте зависимости из `requirements.txt`, затем задайте окружение.
+Если `.env` не читается Flask, загрузите его через `set -a; source .env; set +a` или экспортируйте переменные вручную.
+
+```sh
+pip install -r requirements.txt
+export FLASK_APP=app.py
+export SECRET_KEY='...'
+export SQLALCHEMY_DATABASE_URI='postgresql+psycopg://muiv:PASSWORD@localhost:5432/muiv'
+# При POSTGRES_PORT != 5432 укажите этот порт в URI.
+
+flask db upgrade
+flask run
+```

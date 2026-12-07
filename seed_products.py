@@ -3,9 +3,12 @@
 Запуск из корня проекта:
     python seed_products.py
     python seed_products.py --xlsx путь/к/файлу.xlsx
-    python seed_products.py --db muiv_vkr/instance/site.db
+    python seed_products.py --database-url postgresql+psycopg://...
+    python seed_products.py --db путь/к/sqlite.db
 
 Файл товары.xlsx должен лежать в папке проекта (на уровень выше приложения).
+Перед запуском применить `flask db upgrade`. Внимание: `clean_db()` удаляет товары,
+связи, изображения и обращения; использовать только на отдельной пустой БД.
 """
 
 import argparse
@@ -42,7 +45,6 @@ from app.modules.auth.models import User
 from app.modules.feedback.models import Feedback
 
 DEFAULT_XLSX = os.path.join(PROJECT_DIR, "товары.xlsx")
-DEFAULT_DB = os.path.join(APP_DIR, "instance", "site.db")
 
 # Магазины: (имя, тип, short_name)
 SHOPS: list[tuple[str, str, str]] = [
@@ -192,7 +194,6 @@ def seed(xlsx_path: str) -> None:
     app = create_app()
     with app.app_context():
         try:
-            db.create_all()
             clean_db()
 
             # Склады для `primitive_stock`; clean_db не удаляет `warehouses`.
@@ -371,14 +372,22 @@ def main() -> None:
     )
     parser.add_argument(
         "--db",
-        default=DEFAULT_DB,
-        help="Путь к базе данных (переопределяет instance/site.db)",
+        default=None,
+        help="Путь к SQLite-базе (только если явно выбрана SQLite)",
+    )
+    parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Database URL (например, PostgreSQL); переопределяет SQLALCHEMY_DATABASE_URI",
     )
     args = parser.parse_args()
 
-    # Переопределяем путь к БД через переменную окружения Flask
-    db_path = os.path.abspath(args.db)
-    os.environ["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
+    # Без явного переопределения сохраняем SQLALCHEMY_DATABASE_URI, в том числе PostgreSQL.
+    if args.database_url:
+        os.environ["SQLALCHEMY_DATABASE_URI"] = args.database_url
+    elif args.db:
+        db_path = os.path.abspath(args.db)
+        os.environ["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
 
     seed(args.xlsx)
 

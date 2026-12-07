@@ -10,4 +10,6 @@ PLAN.md
 notes/
 logs/
 uploads/
+scripts/
 
+/migrations/

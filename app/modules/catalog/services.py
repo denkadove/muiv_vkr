@@ -639,7 +639,8 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
         primitive = Primitive.query.filter_by(sku=sku).first()
         is_new = primitive is None
         if is_new:
-            primitive = Primitive(sku=sku)
+            name = get("name") or "sku"
+            primitive = Primitive(sku=sku, name=name or sku)
             db.session.add(primitive)
             db.session.flush()
 
@@ -649,7 +650,7 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
         primitive.site_id = product_id
         primitive.product_id = product_id
         if full_update:
-            primitive.name = get("name") or ""
+            primitive.name = get("name") or "sku"
             primitive.url = get("url")
             primitive.update_price_only = price_only
             primitive.update_stock_only = stock_only

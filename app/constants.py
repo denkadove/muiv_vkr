@@ -5,6 +5,9 @@ from typing import Final
 # Название приложения.
 APP_NAME: Final[str] = "Консоль менеджера"
 
+# База данных по умолчанию.
+DEFAULT_DATABASE_URI: Final[str] = "postgresql+psycopg://muiv:muiv@localhost:5432/muiv"
+
 # Группы пользователей.
 ADMIN_GROUP_ID: Final[int] = 1
 USER_GROUP_ID: Final[int] = 2

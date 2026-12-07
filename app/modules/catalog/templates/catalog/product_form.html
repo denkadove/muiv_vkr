@@ -72,21 +72,6 @@
             </section>
 
             <section class="form-section">
-                <h3 class="form-section__title">WB</h3>
-                <div class="form-grid">
-                    <div class="form-group">
-                        {{ form.wb_subject_id.label(class="form-label") }} {{ form.wb_subject_id(class="form-control") }}
-                    </div>
-                    <div class="form-group">
-                        {{ form.wb_parent_id.label(class="form-label") }} {{ form.wb_parent_id(class="form-control") }}
-                    </div>
-                    <div class="form-group">
-                        {{ form.wb_chrt_id.label(class="form-label") }} {{ form.wb_chrt_id(class="form-control", placeholder="chrtId WB") }}
-                    </div>
-                </div>
-            </section>
-
-            <section class="form-section">
                 <h3 class="form-section__title">Размещение по магазинам</h3>
                 <div class="marketplace-grid">
                     {% for ms in form.marketplace_statuses %}
@@ -99,7 +84,19 @@
                             <label class="form-label" for="{{ ms.external_offer_id.id }}">Offer ID</label>
                             {{ ms.external_offer_id(class="form-control", placeholder="Offer ID") }}
                         </div>
+                        {% if ms.marketplace_type.data == 'WB' %}
+                            <div class="marketplace-field">
+                                {{ ms.wb_subject_id.label(class="form-label") }} {{ ms.wb_subject_id(class="form-control") }}
+                            </div>
+                            <div class="marketplace-field">
+                                {{ ms.wb_parent_id.label(class="form-label") }} {{ ms.wb_parent_id(class="form-control") }}
+                            </div>
+                            <div class="marketplace-field">
+                                {{ ms.wb_chrt_id.label(class="form-label") }} {{ ms.wb_chrt_id(class="form-control", placeholder="chrtId WB") }}
+                            </div>
+                        {% endif %}
                         {{ ms.marketplace_id() }}
+                        {{ ms.marketplace_type() }}
                     </div>
                     {% endfor %}
                 </div>

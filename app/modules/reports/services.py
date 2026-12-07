@@ -9,10 +9,32 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.worksheet.worksheet import Worksheet
 
-from app.modules.catalog.commission import FBS_MAX_FIELDS, FBS_MIN_FIELDS, _sum_commissions
-from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
+from app.modules.catalog.commission import _sum_commissions
+from app.modules.catalog.constants import (
+    FBS_MAX_FIELDS,
+    FBS_MIN_FIELDS,
+    OZON_MARKETPLACE_TYPE,
+    WB_MARKETPLACE_TYPE,
+    YANDEX_MARKETPLACE_TYPE,
+)
+from app.modules.reports.constants import (
+    CENTER,
+    COMMISSION_MAX_COLUMN_LETTER,
+    COMMISSION_MIN_COLUMN_LETTER,
+    COST_PRICE_COLUMN_LETTER,
+    INVALID_SHEET_CHARS,
+    MARKETPLACE_COLUMN_LETTER,
+    NEW_PRICE_COLUMN_LETTER,
+    REPORT_DESCRIPTION_CATALOG,
+    REPORT_FILE_PREFIX,
+    REPORT_FILE_SUFFIX,
+    REPORT_HEADERS,
+    REPORT_KEY_CATALOG,
+    REPORT_STATUSES,
+    REPORT_TITLE_CATALOG,
+    SELLING_PRICE_COLUMN_LETTER,
+    STATUS_LABELS,
+)
 from app.modules.catalog.models import Marketplace, Product, ProductMarketplace
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
 from app.modules.catalog.values import as_decimal
@@ -22,45 +44,6 @@ from app.modules.reports.registry import ReportDefinition, register_report
 REPORTS_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "instance", "reports"
 )
-
-# Статусы размещения, попадающие в отчёт.
-REPORT_STATUSES: tuple[str, ...] = ("v", "o", "p")
-
-# Подписи статусов размещения для колонки «статус размещения».
-STATUS_LABELS: dict[str, str] = {
-    "v": "Размещён",
-    "o": "На модерации",
-    "p": "В плане",
-}
-
-# Заголовки 19 колонок отчёта в заданном порядке.
-REPORT_HEADERS: list[str] = [
-    "id",
-    "marketplace_id",
-    "kb",
-    "Название",
-    "Категория",
-    "Статус",
-    "Входная цена, $",
-    "Цена продажи, $",
-    "Комиссия min, $",
-    "Комиссия max, $",
-    "Наценка FBS (min), %",
-    "Наценка FBS (max), %",
-    "Остаток FBS",
-    "Остаток на складе",
-    "Новая цена",
-    "Комиссия MIN (новая)",
-    "Комиссия MAX (новая)",
-    "Наценка min (новая), %",
-    "Наценка max (новая), %",
-]
-
-# Выравнивание по центру для ячеек начиная с 4-й колонки.
-CENTER = Alignment(horizontal="center")
-
-# Недопустимые в имени листа Excel символы.
-_INVALID_SHEET_CHARS = str.maketrans({char: " " for char in r"\/?*[]:"})
 
 
 def _ensure_reports_dir() -> str:
@@ -72,7 +55,7 @@ def _ensure_reports_dir() -> str:
 
 def _sheet_name(name: str, used: set[str]) -> str:
     """Чистит и уникализирует имя листа; `name: str`, `used: set[str]`; возвращает `str`."""
-    cleaned = (name or "Магазин").translate(_INVALID_SHEET_CHARS).strip() or "Магазин"
+    cleaned = (name or "Магазин").translate(INVALID_SHEET_CHARS).strip() or "Магазин"
     cleaned = cleaned[:31]
     base = cleaned
     counter = 2
@@ -272,7 +255,7 @@ def generate_catalog_report(filters: dict) -> str:
 
     reports_dir = _ensure_reports_dir()
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"report_catalog_{timestamp}_{uuid4().hex}.xlsx"
+    filename = f"{REPORT_FILE_PREFIX}{timestamp}_{uuid4().hex}{REPORT_FILE_SUFFIX}"
     file_path = os.path.join(reports_dir, filename)
     wb.save(file_path)
     return file_path
@@ -281,9 +264,9 @@ def generate_catalog_report(filters: dict) -> str:
 # Регистрация отчёта
 register_report(
     ReportDefinition(
-        key="catalog",
-        title="Выгрузка комиссий",
-        description="Лист на каждый магазин: товары со статусом Размещён/На модерации/В плане",
+        key=REPORT_KEY_CATALOG,
+        title=REPORT_TITLE_CATALOG,
+        description=REPORT_DESCRIPTION_CATALOG,
         generator=generate_catalog_report,
     )
 )

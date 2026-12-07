@@ -12,12 +12,16 @@ from app.modules.catalog.forms import (
     PrimitiveForm,
     ProductForm,
 )
-from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE
+from app.modules.catalog.constants import (
+    DEFAULT_PRODUCT_MARKETPLACE_STATUS,
+    NO_STOCK_FIELDS,
+    OZON_INCOMPLETE_MESSAGE,
+    OZON_MARKETPLACE_TYPE,
+    WB_MARKETPLACE_TYPE,
+    YANDEX_MARKETPLACE_TYPE,
+)
 from app.modules.catalog.ozon_import import (
     ImportResult,
-    OZON_INCOMPLETE_MESSAGE,
     import_ozon_data,
     import_ozon_stock as import_ozon_stock_service,
 )
@@ -50,11 +54,6 @@ from app.modules.catalog.services import (
     update_product,
 )
 from app.modules.settings.services import get_setting
-
-NO_STOCK_FIELDS = (
-    "stock_spb_tp", "stock_msk", "stock_spb_osh", "stock_spb_svh", "stock_spb_bsho",
-)
-
 
 class _ListPagination(Pagination):
     """Пагинация по уже выбранному списку (фильтр «Без остатков»)."""
@@ -95,11 +94,17 @@ def _prepare_marketplace_statuses(form, marketplaces, product=None) -> None:
     for marketplace in marketplaces:
         entry = form.marketplace_statuses.append_entry()
         entry.marketplace_id.data = marketplace.id
+        entry.marketplace_type.data = marketplace.marketplace_type
         entry.status.data = (
             product.marketplace_status(marketplace.id) if product else None
-        ) or "x"
+        ) or DEFAULT_PRODUCT_MARKETPLACE_STATUS
         link = existing_links.get(marketplace.id)
         entry.external_offer_id.data = link.external_offer_id if link else None
+
+        if marketplace.marketplace_type == WB_MARKETPLACE_TYPE:
+            entry.wb_subject_id.data = link.wb_subject_id if link else None
+            entry.wb_parent_id.data = link.wb_parent_id if link else None
+            entry.wb_chrt_id.data = link.wb_chrt_id if link else None
 
 
 @catalog_bp.route("/products")

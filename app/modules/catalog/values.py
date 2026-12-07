@@ -11,3 +11,11 @@ def as_decimal(value) -> Decimal | None:
         return Decimal(str(value).replace(",", "."))
     except (InvalidOperation, TypeError, ValueError):
         return None
+
+
+def to_float(value) -> float:
+    """Преобразует значение в `float`; `value`; возвращает `float`; ошибка -> `0.0`."""
+    try:
+        return float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        return 0.0

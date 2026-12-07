@@ -5,15 +5,16 @@ from typing import Any
 
 import requests
 
-from app.constants import WB_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.base import MarketplaceApiError
+from app.modules.catalog.integrations.constants import (
+    WB_MARKETPLACE_API_BASE_URL,
+    WB_MARKETPLACE_TYPE,
+    WB_MAX_ATTEMPTS,
+    WB_REQUEST_TIMEOUT,
+    WB_STOCKS_CHUNK_SIZE,
+    WB_TARIFFS_COMMISSION_URL,
+)
 
-WB_COMMON_API_BASE_URL: str = "https://common-api.wildberries.ru"
-WB_MARKETPLACE_API_BASE_URL: str = "https://marketplace-api.wildberries.ru"
-WB_TARIFFS_COMMISSION_URL: str = f"{WB_COMMON_API_BASE_URL}/api/v1/tariffs/commission"
-WB_STOCKS_CHUNK_SIZE: int = 1000
-REQUEST_TIMEOUT: int = 10
-MAX_ATTEMPTS: int = 3
 
 
 class WildberriesMarketClient:
@@ -67,7 +68,7 @@ class WildberriesMarketClient:
             "Accept": "application/json",
         }
 
-        for attempt in range(MAX_ATTEMPTS):
+        for attempt in range(WB_MAX_ATTEMPTS):
             try:
                 response = requests.request(
                     method,
@@ -75,20 +76,20 @@ class WildberriesMarketClient:
                     params=params,
                     json=payload,
                     headers=headers,
-                    timeout=REQUEST_TIMEOUT,
+                    timeout=WB_REQUEST_TIMEOUT,
                 )
             except requests.RequestException as error:
-                if attempt < MAX_ATTEMPTS - 1:
+                if attempt < WB_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 raise MarketplaceApiError(f"Ошибка запроса к Wildberries: {error}") from error
 
             status_code = response.status_code
             if status_code == 429 or status_code >= 500:
-                if attempt < MAX_ATTEMPTS - 1:
+                if attempt < WB_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
-                raise MarketplaceApiError(f"Wildberries не ответил после {MAX_ATTEMPTS} попыток (HTTP {status_code}).")
+                raise MarketplaceApiError(f"Wildberries не ответил после {WB_MAX_ATTEMPTS} попыток (HTTP {status_code}).")
 
             if status_code >= 400:
                 raise MarketplaceApiError(f"Wildberries вернул ошибку HTTP {status_code}: {response.text[:200]}")

@@ -5,28 +5,14 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.extensions import db
+from app.modules.catalog.constants import OFFER_CHUNK_SIZE, OZON_INCOMPLETE_MESSAGE, OZON_MARKETPLACE_TYPE, PERCENT_FIELDS
 from app.modules.catalog.integrations import (
-    OZON_MARKETPLACE_TYPE,
     MarketplaceApiError,
     MarketplaceCredentials,
     get_client,
 )
 from app.modules.catalog.models import Marketplace, ProductMarketplace
 from app.modules.catalog.values import as_decimal
-
-# Поля ответа commissions храним отдельными колонками: по ним удобно
-# фильтровать и сортировать товары. Остальные поля остаются в ozon_data.
-PERCENT_FIELDS = {
-    "sales_percent_fbo": "commission_fbo",
-    "sales_percent_fbs": "commission_fbs",
-    "sales_percent_fbp": "commission_fbp",
-    "sales_percent_rfbs": "commission_rfbs",
-}
-OFFER_CHUNK_SIZE = 1000
-
-# Сообщение, если от Ozon не получены цена или комиссия (как INCOMPLETE_MESSAGE у Яндекса).
-OZON_INCOMPLETE_MESSAGE = "Ошибка."
-
 
 @dataclass
 class ImportResult:

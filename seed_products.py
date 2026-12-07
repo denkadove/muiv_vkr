@@ -25,6 +25,7 @@ from openpyxl import load_workbook
 
 from app import create_app
 from app.extensions import db
+from app.modules.catalog.constants import DEFAULT_PRODUCT_MARKETPLACE_STATUS, PRICE_TYPES, PRODUCT_MARKETPLACE_STATUS_CODES, PRODUCT_MARKETPLACE_STATUS_NOT_PLACED, WAREHOUSES, WB_MARKETPLACE_TYPE
 from app.modules.catalog.models import (
     Category,
     Marketplace,
@@ -32,9 +33,11 @@ from app.modules.catalog.models import (
     Product,
     ProductMarketplace,
     ProductImage,
+    Warehouse,
+    PriceType,
     product_primitives,
 )
-from app.constants import DEFAULT_CATEGORY_NAME
+from app.modules.settings.constants import DEFAULT_CATEGORY_NAME
 from app.modules.auth.models import User
 from app.modules.feedback.models import Feedback
 
@@ -192,6 +195,17 @@ def seed(xlsx_path: str) -> None:
             db.create_all()
             clean_db()
 
+            # Склады для `primitive_stock`; clean_db не удаляет `warehouses`.
+            for code, name in WAREHOUSES:
+                if Warehouse.query.filter_by(code=code).first() is None:
+                    db.session.add(Warehouse(code=code, name=name, active=True))
+
+            # Типы цены для `primitive_prices`; не склады.
+            for code, name in PRICE_TYPES:
+                if PriceType.query.filter_by(code=code).first() is None:
+                    db.session.add(PriceType(code=code, name=name, active=True))
+            db.session.commit()
+
             # Создаём магазины
             shops: dict[str, Marketplace] = {}
             for name, mtype, short_name in SHOPS:
@@ -235,6 +249,7 @@ def seed(xlsx_path: str) -> None:
                 category_name = row[idx_cat]
 
                 category = get_or_create_category(category_name)
+                product_wb_subject_id = _optional_int(row[idx_wb_subject_id]) if idx_wb_subject_id is not None else None
 
                 product = Product(
                     sku=sku,
@@ -248,7 +263,6 @@ def seed(xlsx_path: str) -> None:
                     length=_optional_float(row[idx_length]) if idx_length is not None else None,
                     width=_optional_float(row[idx_width]) if idx_width is not None else None,
                     height=_optional_float(row[idx_height]) if idx_height is not None else None,
-                    wb_subject_id=_optional_int(row[idx_wb_subject_id]) if idx_wb_subject_id is not None else None,
                 )
                 db.session.add(product)
                 db.session.flush()
@@ -273,16 +287,18 @@ def seed(xlsx_path: str) -> None:
                 for short_name, col_idx in SHOP_COLUMNS.items():
                     status = row[col_idx]
                     if status is None:
-                        status = "x"
+                        status = DEFAULT_PRODUCT_MARKETPLACE_STATUS
                     status = str(status).strip()
-                    if status not in ("N", "o", "v", "x", "p"):
-                        status = "x"
+                    if status not in PRODUCT_MARKETPLACE_STATUS_CODES:
+                        status = PRODUCT_MARKETPLACE_STATUS_NOT_PLACED
                     shop = shops[short_name]
                     link = ProductMarketplace(
                         product_id=product.id,
                         marketplace_id=shop.id,
                         status=status,
                         external_offer_id=sku,
+                        # WB per-link; source `wb_subject_id` копируется на каждую WB-связь.
+                        wb_subject_id=product_wb_subject_id if shop.marketplace_type == WB_MARKETPLACE_TYPE else None,
                     )
                     db.session.add(link)
 

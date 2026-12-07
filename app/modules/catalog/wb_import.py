@@ -5,18 +5,19 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.modules.catalog.integrations import MarketplaceApiError
-from app.modules.catalog.integrations.wb import WB_MARKETPLACE_TYPE, WildberriesMarketClient
+from app.modules.catalog.constants import (
+    WB_COMMISSION_FBW_KEY,
+    WB_COMMISSION_FBS_KEY,
+    WB_INCOMPLETE_MESSAGE,
+    WB_MARKETPLACE_TYPE,
+    WB_NOT_FOUND,
+    WB_NOT_FOUND_MESSAGE,
+    WB_SELLING_PROGRAM_FBW,
+)
+from app.modules.catalog.integrations.wb import WildberriesMarketClient
 from app.modules.catalog.models import Marketplace, Product, ProductMarketplace
 from app.modules.catalog.ozon_import import ImportResult
 from app.modules.catalog.values import as_decimal
-
-# Маркетплейс Wildberries не найден.
-WB_NOT_FOUND: str = "WB_NOT_FOUND"
-# Сообщение об ошибке получения данных для комиссии WB.
-WB_INCOMPLETE_MESSAGE: str = "Ошибка."
-# Сообщение об отсутствии товара/категории в ответе Wildberries.
-WB_NOT_FOUND_MESSAGE: str = "Не найдено в WB"
-
 
 def _merge_result(target: ImportResult, source: ImportResult) -> None:
     """Добавляет счётчики и сообщения; `target`, `source`; возвращает `None`."""
@@ -50,7 +51,7 @@ def _wb_commission_percent(result: dict, subject_id: int, selling_program: str) 
     """Возвращает комиссию WB; `result`, `subject_id`, `selling_program`; `Decimal | None`."""
     if _as_int(result.get("subjectID")) != subject_id:
         return None
-    key = "paidStorageKgvp" if selling_program == "FBW" else "kgvpMarketplace"
+    key = WB_COMMISSION_FBW_KEY if selling_program == WB_SELLING_PROGRAM_FBW else WB_COMMISSION_FBS_KEY
     percent = as_decimal(result.get(key))
     if percent is None or not percent.is_finite() or percent < 0:
         return None
@@ -59,7 +60,7 @@ def _wb_commission_percent(result: dict, subject_id: int, selling_program: str) 
 
 def _apply_wb_result(link: ProductMarketplace, result: dict, now: datetime, selling_program: str) -> bool:
     """Сохраняет комиссию WB; `link`, `result`, `now`, `selling_program`; `bool`; no-wipe."""
-    subject_id = _as_int(link.product.wb_subject_id) if link.product is not None else None
+    subject_id = _as_int(link.wb_subject_id)
     percent = _wb_commission_percent(result, subject_id, selling_program) if subject_id is not None else None
 
     link.wb_data = result
@@ -128,8 +129,7 @@ def import_wb_data(marketplace_id: int | None = None) -> ImportResult:
 
         now = datetime.now(timezone.utc)
         for link in links:
-            product = link.product
-            subject_id = _as_int(product.wb_subject_id) if product is not None else None
+            subject_id = _as_int(link.wb_subject_id)
             if subject_id is None:
                 _set_wb_error(link, WB_INCOMPLETE_MESSAGE)
                 result.skipped += 1
@@ -199,7 +199,7 @@ def import_wb_stock(marketplace_id: int | None = None) -> ImportResult:
             .join(Product, ProductMarketplace.product_id == Product.id)
             .filter(
                 ProductMarketplace.marketplace_id == marketplace.id,
-                Product.wb_chrt_id.isnot(None),
+                ProductMarketplace.wb_chrt_id.isnot(None),
             )
             .all()
         )
@@ -209,13 +209,13 @@ def import_wb_stock(marketplace_id: int | None = None) -> ImportResult:
             continue
 
         chrt_ids = sorted({
-            int(link.product.wb_chrt_id)
+            int(link.wb_chrt_id)
             for link in links
-            if link.product is not None and link.product.wb_chrt_id is not None and int(link.product.wb_chrt_id) >= 1
+            if link.wb_chrt_id is not None and int(link.wb_chrt_id) >= 1
         })
         by_chrt_id: dict[int, list[ProductMarketplace]] = {}
         for link in links:
-            chrt_id = _as_int(link.product.wb_chrt_id if link.product is not None else None)
+            chrt_id = _as_int(link.wb_chrt_id)
             if chrt_id is not None and chrt_id >= 1:
                 by_chrt_id.setdefault(chrt_id, []).append(link)
 

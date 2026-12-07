@@ -11,11 +11,45 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import request
 from sqlalchemy.exc import IntegrityError
 
-from app.constants import ALLOWED_MARKETPLACE_TYPES, WB_MARKETPLACE_TYPE
 from app.extensions import db
+from app.modules.catalog.constants import (
+    ALLOWED_CERT_EXTENSIONS,
+    ALLOWED_IMAGE_EXTENSIONS,
+    ALLOWED_MARKETPLACE_TYPES,
+    CURRENCY_RUB,
+    CURRENCY_USD,
+    DEFAULT_PRODUCT_MARKETPLACE_STATUS,
+    IMPORT_LINK_FIELDS,
+    MAX_FEED_SIZE,
+    MAX_PRODUCT_IMAGES,
+    OZON_MARKETPLACE_TYPE,
+    PRICE_FEED_MAPPING,
+    PRICE_FIELD_OZON,
+    PRICE_FIELD_WB,
+    PRICE_FIELD_YANDEX,
+    PRICE_TYPE_004,
+    PRICE_TYPE_208,
+    PRICE_TYPE_213,
+    PRICE_TYPES,
+    STOCK_FEED_MAPPING,
+    WAREHOUSE_MSK,
+    WAREHOUSE_SPB_BSHO,
+    WAREHOUSE_SPB_OSH,
+    WAREHOUSE_SPB_SVH,
+    WAREHOUSE_SPB_TP,
+    WB_LINK_FIELDS,
+    WB_MARKETPLACE_TYPE,
+    YANDEX_LINK_FIELDS,
+    YANDEX_MARKETPLACE_TYPE,
+)
 from app.modules.catalog.forms import CategoryForm, MarketplaceForm, ProductForm
-from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
+from app.modules.catalog.values import to_float
+from app.modules.reports.constants import (
+    COL_KB,
+    COL_MARKETPLACE_ID,
+    COL_NEW_PRICE,
+    COL_PRODUCT_ID,
+)
 from app.modules.settings.constants import DEFAULT_CATEGORY_NAME
 from app.modules.settings.services import get_default_category_name
 
@@ -23,62 +57,14 @@ from app.modules.catalog.models import (
     Category,
     Marketplace,
     Primitive,
+    PrimitivePrice,
+    PrimitiveStock,
+    PriceType,
     Product,
     ProductImage,
     ProductMarketplace,
+    Warehouse,
     product_primitives,
-)
-
-MAX_PRODUCT_IMAGES = 10
-MAX_FEED_SIZE = 50 * 1024 * 1024
-ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
-ALLOWED_CERT_EXTENSIONS = {"pdf", "png", "jpg", "jpeg"}
-
-# Импортированные данные Яндекс Маркета не должны теряться при редактировании товара.
-YANDEX_LINK_FIELDS = (
-    "yandex_stock",
-    "yandex_data",
-    "yandex_agency_commission",
-    "yandex_total_tariffs",
-    "yandex_updated_at",
-    "yandex_error",
-)
-
-# Импортированные данные Wildberries не должны теряться при редактировании товара.
-WB_LINK_FIELDS = (
-    "wb_stock",
-    "wb_data",
-    "wb_commission_percent",
-    "wb_updated_at",
-    "wb_error",
-)
-
-# Импортированные из Ozon данные не должны теряться при редактировании товара.
-IMPORT_LINK_FIELDS = (
-    "external_offer_id",
-    "ozon_product_id",
-    "ozon_data",
-    "commission_fbo",
-    "commission_fbs",
-    "commission_fbp",
-    "commission_rfbs",
-    "ozon_price",
-    "ozon_updated_at",
-    "ozon_error",
-    "ozon_fbs_stock",
-) + YANDEX_LINK_FIELDS + WB_LINK_FIELDS
-
-STOCK_FEED_FIELDS = (
-    "remainder_ism_spb_tp_73",
-    "remainder_ism_spb_tp_reserve_73",
-    "remainder_msk_salarevo_278",
-    "remainder_msk_salarevo_reserve_278",
-    "remainder_osha_spb_tp_305",
-    "remainder_osha_spb_tp_reserve_305",
-    "remainder_svh_179",
-    "remainder_svh_reserve_179",
-    "remainder_bsho_spb_tp_2",
-    "remainder_bsho_spb_tp_reserve_2",
 )
 
 def _upload_dir() -> str:
@@ -134,6 +120,16 @@ def _line_value(line, field: str):
     return line.get(field) if isinstance(line, dict) else getattr(line, field, None)
 
 
+def _optional_int(value) -> int | None:
+    """Возвращает int или None; пустое/ошибка -> None."""
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _apply_product_fields(product: Product, form: ProductForm, category: Category) -> None:
     """Переносит общие поля формы в товар."""
     barcode = form.barcode.data.strip() if form.barcode.data else ""
@@ -145,9 +141,6 @@ def _apply_product_fields(product: Product, form: ProductForm, category: Categor
     product.price_yandex = form.price_yandex.data if form.price_yandex.data is not None else 0
     product.price_wb = form.price_wb.data if form.price_wb.data is not None else 0
     product.yandex_category_id = form.yandex_category_id.data
-    product.wb_subject_id = form.wb_subject_id.data
-    product.wb_parent_id = form.wb_parent_id.data
-    product.wb_chrt_id = form.wb_chrt_id.data
     product.weight = form.weight.data
     product.length = form.length.data
     product.width = form.width.data
@@ -183,10 +176,14 @@ def _sync_marketplace_links(product_id: int, lines: list) -> None:
         data["external_offer_id"] = (
             str(_line_value(line, "external_offer_id") or "").strip() or None
         )
+        # WB per-link; не ставить wb_* для не-WB, при форме значения приходят только для WB-строк.
+        data["wb_subject_id"] = _optional_int(_line_value(line, "wb_subject_id"))
+        data["wb_parent_id"] = _optional_int(_line_value(line, "wb_parent_id"))
+        data["wb_chrt_id"] = _optional_int(_line_value(line, "wb_chrt_id"))
         db.session.add(ProductMarketplace(
             product_id=product_id,
             marketplace_id=mp_id,
-            status=_line_value(line, "status") or "x",
+            status=_line_value(line, "status") or DEFAULT_PRODUCT_MARKETPLACE_STATUS,
             **data,
         ))
 
@@ -512,22 +509,78 @@ def _to_int(value) -> int:
         return 0
 
 
+def _ensure_warehouse(code: str) -> Warehouse:
+    """Гарантирует склад по `code`; возвращает `Warehouse`."""
+    warehouse = Warehouse.query.filter_by(code=code).first()
+    if warehouse is not None:
+        return warehouse
+    warehouse = Warehouse(code=code, name=code, active=True)
+    db.session.add(warehouse)
+    db.session.flush()
+    return warehouse
+
+
+def _ensure_primitive_stock(primitive: Primitive, warehouse: Warehouse) -> PrimitiveStock:
+    """Гарантирует строку `primitive_stock`; `primitive`, `warehouse`; возвращает `PrimitiveStock`."""
+    stock = PrimitiveStock.query.filter_by(
+        primitive_id=primitive.id,
+        warehouse_id=warehouse.id,
+    ).first()
+    if stock is not None:
+        return stock
+    stock = PrimitiveStock(
+        primitive=primitive,
+        warehouse=warehouse,
+        remainder=0,
+        reserve=0,
+    )
+    db.session.add(stock)
+    return stock
+
+
+def _ensure_primitive_price(
+    primitive: Primitive,
+    price_type: PriceType,
+    currency: str,
+) -> PrimitivePrice:
+    """Гарантирует `primitive_prices`; `primitive`, `price_type`, `currency`; возвращает `PrimitivePrice`."""
+    price = PrimitivePrice.query.filter_by(
+        primitive_id=primitive.id,
+        price_type_id=price_type.id,
+        currency=currency,
+    ).first()
+    if price is not None:
+        return price
+    price = PrimitivePrice(
+        primitive=primitive,
+        price_type=price_type,
+        currency=currency,
+        price=0,
+    )
+    db.session.add(price)
+    primitive.prices.append(price)
+    return price
+
+
+def _ensure_price_type(code: str) -> PriceType:
+    """Гарантирует `price_types`; `code`; возвращает `PriceType`."""
+    price_type = PriceType.query.filter_by(code=code).first()
+    if price_type is not None:
+        return price_type
+    price_type = PriceType(code=code, name=code, active=True)
+    db.session.add(price_type)
+    db.session.flush()
+    return price_type
+
+
+
+
+
+# Совместимость: `_to_float` сохранён, реализация в `app.modules.catalog.values.to_float`.
 def _to_float(value) -> float:
     """Преобразует значение в `float`; `value`; возвращает `float`; ошибка -> 0.0."""
-    try:
-        return float(str(value).replace(",", "."))
-    except (TypeError, ValueError):
-        return 0.0
+    return to_float(value)
 
-
-PRICE_FEED_FIELDS = {
-    "price_208_rub": _to_float,
-    "price_208_usd": _to_float,
-    "price_213_rub": _to_float,
-    "price_213_usd": _to_float,
-    "price_004_rub": _to_float,
-    "price_004_usd": _to_float,
-}
 
 def _download_feed(feed_url: str, file_path: str) -> None:
     """Скачивает фид с ограничением размера и таймаутом."""
@@ -546,7 +599,6 @@ def _download_feed(feed_url: str, file_path: str) -> None:
 
 def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
     """Скачивает фид, парсит и upsert-ит примитивы.
-
     Возвращает (created, updated, file_path).
     """
     if not feed_url:
@@ -575,8 +627,8 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
             el = offer.find(tag)
             return el.text.strip() if el is not None and el.text else None
 
-        offer_id = _to_int(get("offer_id"))
-        product_id = _to_int(get("product_id"))
+        offer_id = _to_int(get("offer_id")) # id карточкм
+        product_id = _to_int(get("product_id")) # sku карточки
         if not offer_id and not product_id:
             continue
         sku = str(offer_id) if offer_id else str(product_id)
@@ -589,6 +641,7 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
         if is_new:
             primitive = Primitive(sku=sku)
             db.session.add(primitive)
+            db.session.flush()
 
         # Оба флага вместе или оба отсутствуют означают полное обновление.
         full_update = is_new or price_only == stock_only
@@ -601,12 +654,17 @@ def import_primitives_from_feed(feed_url: str) -> tuple[int, int, str]:
             primitive.update_price_only = price_only
             primitive.update_stock_only = stock_only
         if full_update or price_only:
-            for field, converter in PRICE_FEED_FIELDS.items():
-                setattr(primitive, field, converter(get(field)))
+            for feed_tag, converter, price_type_code, currency in PRICE_FEED_MAPPING:
+                price_type = _ensure_price_type(price_type_code)
+                price = _ensure_primitive_price(primitive, price_type, currency)
+                price.price = converter(get(feed_tag))
             primitive.price = primitive.price_004_usd or 0
         if full_update or stock_only:
-            for field in STOCK_FEED_FIELDS:
-                setattr(primitive, field, _to_int(get(field)))
+            for warehouse_code, remainder_tag, reserve_tag in STOCK_FEED_MAPPING:
+                warehouse = _ensure_warehouse(warehouse_code)
+                stock = _ensure_primitive_stock(primitive, warehouse)
+                stock.remainder = _to_int(get(remainder_tag))
+                stock.reserve = _to_int(get(reserve_tag))
         primitive.updated_at = datetime.now(timezone.utc)
         if is_new:
             primitive.created_at = datetime.now(timezone.utc)
@@ -627,21 +685,15 @@ class PriceUpdateResult:
     errors: list[str] = field(default_factory=list)
 
 
-# Колонки отчёта «Выгрузка каталога» (1-based). marketplace-id скрытый col2.
-_COL_PRODUCT_ID = 1
-_COL_MARKETPLACE_ID = 2
-_COL_KB = 3
-_COL_NEW_PRICE = 15
-
 # Поле цены на Product по типу магазина (как price_for_marketplace).
 def _price_field(marketplace_type: str) -> str | None:
     """Поле цены Product по типу магазина; `marketplace_type: str`; возвращает `str | None`."""
     if marketplace_type == OZON_MARKETPLACE_TYPE:
-        return "price_ozon"
+        return PRICE_FIELD_OZON
     if marketplace_type == YANDEX_MARKETPLACE_TYPE:
-        return "price_yandex"
+        return PRICE_FIELD_YANDEX
     if marketplace_type == WB_MARKETPLACE_TYPE:
-        return "price_wb"
+        return PRICE_FIELD_WB
     return None
 
 
@@ -706,7 +758,6 @@ def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
     data = stream.read()
     workbook = load_workbook(BytesIO(data), data_only=True, read_only=True)
 
-    # proposals[(product_id, price_field)] = (value, marketplace_name, sheet, row); для конфликтов.
     proposals: dict[tuple[int, str], tuple[Decimal, str, str, int]] = {}
     conflicts: set[tuple[int, str]] = set()
 
@@ -718,9 +769,9 @@ def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
             continue
         header = [_cell_str(cell) for cell in header]
         # «новая цена» hardcode col15 (index14); пропускаем листы без нужной структуры.
-        if len(header) < _COL_NEW_PRICE:
+        if len(header) < COL_NEW_PRICE:
             continue
-        # per-sheet: дубли товара — брать нижний (последний). Собираем последние по товару.
+        # дубли товара — брать нижний (последний). Собираем последние по товару.
         sheet_last: dict[tuple[int, str], tuple[Decimal, str, int]] = {}
         for row_idx, row in enumerate(rows, start=2):
             if row is None:
@@ -730,7 +781,7 @@ def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
                 idx = col_1based - 1
                 return row[idx] if idx < len(row) else None
 
-            new_price_raw = cell(_COL_NEW_PRICE)
+            new_price_raw = cell(COL_NEW_PRICE)
             if not _cell_str(new_price_raw):
                 result.skipped += 1
                 continue
@@ -744,7 +795,7 @@ def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
                 result.skipped += 1
                 continue
 
-            marketplace_id = _cell_int(cell(_COL_MARKETPLACE_ID))
+            marketplace_id = _cell_int(cell(COL_MARKETPLACE_ID))
             marketplace = db.session.get(Marketplace, marketplace_id) if marketplace_id is not None else None
             if marketplace is None:
                 result.errors.append(f"лист «{ws.title}», строка {row_idx}: магазин id={marketplace_id!r} не найден")
@@ -754,8 +805,8 @@ def update_prices_from_report(stream, filename: str = "") -> PriceUpdateResult:
                 result.errors.append(f"лист «{ws.title}», строка {row_idx}: тип магазина «{marketplace.marketplace_type}» не поддерживается")
                 continue
 
-            product_id = _cell_int(cell(_COL_PRODUCT_ID))
-            kb = _cell_str(cell(_COL_KB))
+            product_id = _cell_int(cell(COL_PRODUCT_ID))
+            kb = _cell_str(cell(COL_KB))
             product = _find_product(product_id, kb)
             if product is None:
                 result.errors.append(f"лист «{ws.title}», строка {row_idx}: товар id={product_id!r}/kb={kb!r} не найден")

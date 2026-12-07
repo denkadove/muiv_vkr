@@ -2,7 +2,11 @@
 
 from flask_wtf import FlaskForm
 
-from app.constants import MARKETPLACE_TYPE_CHOICES
+from app.modules.catalog.constants import (
+    DEFAULT_PRODUCT_MARKETPLACE_STATUS,
+    MARKETPLACE_TYPE_CHOICES,
+    PRODUCT_MARKETPLACE_STATUS_CHOICES,
+)
 from app.extensions import db
 from wtforms import BooleanField, DecimalField, FloatField, HiddenField, IntegerField, StringField, SubmitField, TextAreaField, SelectField, FieldList, FormField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, URL, ValidationError
@@ -13,14 +17,13 @@ class MarketplaceStatusForm(FlaskForm):
     """Строка статуса размещения на маркетплейсе."""
 
     marketplace_id = HiddenField()
+    marketplace_type = HiddenField()
     external_offer_id = StringField("Offer ID", validators=[Length(max=255, message="Не более 255 символов.")])
-    status = SelectField("Статус", choices=[
-        ("v", "Размещён"),
-        ("o", "На модерации"),
-        ("x", "Не размещён"),
-        ("N", "Снят"),
-        ("p", "В плане"),  # только отображение и фильтрация, на расчёты не влияет
-    ], default="x")
+    status = SelectField("Статус", choices=PRODUCT_MARKETPLACE_STATUS_CHOICES, default=DEFAULT_PRODUCT_MARKETPLACE_STATUS)
+
+    wb_subject_id = IntegerField("ID подкатегории WB (subjectID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    wb_parent_id = IntegerField("ID родительской категории WB (parentID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
+    wb_chrt_id = IntegerField("chrtId WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
 
 
 class PrimitiveLineForm(FlaskForm):
@@ -35,7 +38,7 @@ class PrimitiveLineForm(FlaskForm):
         if not value:
             raise ValidationError("Выберите примитив из списка.")
         from app.modules.catalog.models import Primitive
-        # Поддержка формата "sku — name" или просто sku/name/id
+
         pid = None
         if value.isdigit():
             pid = int(value)
@@ -66,10 +69,6 @@ class ProductForm(FlaskForm):
     price_wb = DecimalField("Цена на WB, $", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")], places=2, default=0)
     # Категория Яндекс Маркета; пустое значение допускается.
     yandex_category_id = IntegerField("ID категории Яндекс Маркета", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
-    # Категория Wildberries для комиссии kgvpMarketplace.
-    wb_subject_id = IntegerField("ID подкатегории WB (subjectID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
-    wb_parent_id = IntegerField("ID родительской категории WB (parentID)", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
-    wb_chrt_id = IntegerField("chrtId WB", validators=[Optional(), NumberRange(min=1, message="Значение должно быть не меньше 1.")])
     weight = FloatField("Вес, кг", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     length = FloatField("Длина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])
     width = FloatField("Ширина, см", validators=[Optional(), NumberRange(min=0, message="Значение не может быть отрицательным.")])

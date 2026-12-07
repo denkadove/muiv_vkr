@@ -5,30 +5,26 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from app.extensions import db
 from app.modules.catalog.integrations import MarketplaceApiError
-from app.modules.catalog.integrations.yandex import (
-    YANDEX_CATEGORY_CHUNK_SIZE,
+from app.modules.catalog.constants import (
+    AGENCY_COMMISSION_TYPE,
+    CENT,
+    DEFAULT_CURRENCY,
+    DEFAULT_FREQUENCY,
+    DEFAULT_PAYMENT_DELAY_WEEKS,
+    YANDEX_INCOMPLETE_MESSAGE as INCOMPLETE_MESSAGE,
     YANDEX_MARKETPLACE_TYPE,
-    YANDEX_PAGE_SIZE,
-    YandexMarketClient,
+    YANDEX_NOT_FOUND,
+    YANDEX_NOT_FOUND_MESSAGE as NOT_FOUND_MESSAGE,
 )
+from app.modules.catalog.integrations.constants import (
+    YANDEX_CATEGORY_CHUNK_SIZE,
+    YANDEX_PAGE_SIZE,
+)
+from app.modules.catalog.integrations.yandex import YandexMarketClient
 from app.modules.catalog.models import Marketplace, ProductMarketplace
 from app.modules.catalog.ozon_import import ImportResult
 from app.modules.catalog.pricing import get_exchange_rate, usd_to_rub
 from app.modules.catalog.values import as_decimal
-
-# Маркетплейс Яндекс не найден.
-YANDEX_NOT_FOUND: str = "YANDEX_NOT_FOUND"
-# Сообщение об ошибке получения данных для расчёта тарифов.
-INCOMPLETE_MESSAGE: str = "Ошибка."
-# Сообщение об отсутствии товара в ответе Яндекс Маркета.
-NOT_FOUND_MESSAGE: str = "Не найдено в Яндекс Маркете"
-# Комиссия агента.
-AGENCY_COMMISSION_TYPE: str = "AGENCY_COMMISSION"
-CENT: Decimal = Decimal("0.01")
-DEFAULT_FREQUENCY: str = "DAILY"
-DEFAULT_PAYMENT_DELAY_WEEKS: int = 0
-DEFAULT_CURRENCY: str = "RUR"
-
 
 def _positive_decimal(value: object) -> Decimal | None:
     """Приводит значение к `Decimal`; `value: object`; возвращает `Decimal | None`; <=0/ошибка -> `None`."""

@@ -4,18 +4,20 @@ import time
 
 import requests
 
-from app.constants import OZON_MARKETPLACE_TYPE
+from app.modules.catalog.integrations.constants import (
+    OZON_FBS_STOCKS_URL,
+    OZON_MAX_ATTEMPTS,
+    OZON_MARKETPLACE_TYPE,
+    OZON_PAGE_SIZE,
+    OZON_PRICES_URL,
+    OZON_REQUEST_TIMEOUT,
+)
 from app.modules.catalog.integrations.base import (
     MarketplaceApiError,
     MarketplaceClient,
     MarketplaceCredentials,
 )
 
-OZON_PRICES_URL = "https://api-seller.ozon.ru/v5/product/info/prices"
-OZON_FBS_STOCKS_URL = "https://api-seller.ozon.ru/v2/product/info/stocks-by-warehouse/fbs"
-OZON_PAGE_SIZE = 1000
-REQUEST_TIMEOUT = 10
-MAX_ATTEMPTS = 3
 
 class OzonClient(MarketplaceClient):
     """Запрашивает /v5/product/info/prices пачками до 1000 offer_id."""
@@ -103,13 +105,13 @@ class OzonClient(MarketplaceClient):
 
     def _post(self, payload: dict, headers: dict[str, str], url: str = OZON_PRICES_URL) -> dict:
         """Выполняет POST к Ozon; `payload`, `headers`, `url`; возвращает `dict`; `MarketplaceApiError`."""
-        for attempt in range(MAX_ATTEMPTS):
+        for attempt in range(OZON_MAX_ATTEMPTS):
             try:
                 response = requests.post(
                     url,
                     json=payload,
                     headers=headers,
-                    timeout=REQUEST_TIMEOUT,
+                    timeout=OZON_REQUEST_TIMEOUT,
                 )
             except requests.RequestException as error:
                 raise MarketplaceApiError(f"Ошибка запроса к Ozon: {error}") from error
@@ -120,11 +122,11 @@ class OzonClient(MarketplaceClient):
                     f"{response.text[:200]}. Проверьте Client-Id, Api-Key и права ключа."
                 )
             if response.status_code == 429 or response.status_code >= 500:
-                if attempt < MAX_ATTEMPTS - 1:
+                if attempt < OZON_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 raise MarketplaceApiError(
-                    f"Ozon не ответил после {MAX_ATTEMPTS} попыток "
+                    f"Ozon не ответил после {OZON_MAX_ATTEMPTS} попыток "
                     f"(HTTP {response.status_code})."
                 )
             if response.status_code >= 400:

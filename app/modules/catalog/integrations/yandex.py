@@ -4,17 +4,19 @@ import time
 
 import requests
 
-from app.constants import YANDEX_MARKETPLACE_TYPE
 from app.modules.catalog.integrations.base import MarketplaceApiError
+from app.modules.catalog.integrations.constants import (
+    YANDEX_API_BASE_URL,
+    YANDEX_CATEGORY_CHUNK_SIZE,
+    YANDEX_MARKETPLACE_TYPE,
+    YANDEX_MAX_ATTEMPTS,
+    YANDEX_PAGE_SIZE,
+    YANDEX_REQUEST_TIMEOUT,
+    YANDEX_STOCKS_CHUNK_SIZE,
+    YANDEX_STOCK_AVAILABLE,
+    YANDEX_TARIFFS_URL,
+)
 
-YANDEX_API_BASE_URL: str = "https://api.partner.market.yandex.ru"
-YANDEX_TARIFFS_URL: str = "https://api.partner.market.yandex.ru/v2/tariffs/calculate"
-YANDEX_PAGE_SIZE: int = 200
-YANDEX_CATEGORY_CHUNK_SIZE: int = 100
-YANDEX_STOCKS_CHUNK_SIZE: int = 500
-YANDEX_STOCK_AVAILABLE: str = "AVAILABLE"
-REQUEST_TIMEOUT: int = 10
-MAX_ATTEMPTS: int = 3
 
 
 class YandexMarketClient:
@@ -161,16 +163,16 @@ class YandexMarketClient:
             "Accept": "application/json",
         }
 
-        for attempt in range(MAX_ATTEMPTS):
+        for attempt in range(YANDEX_MAX_ATTEMPTS):
             try:
                 response = requests.post(
                     url,
                     json=payload,
                     headers=headers,
-                    timeout=REQUEST_TIMEOUT,
+                    timeout=YANDEX_REQUEST_TIMEOUT,
                 )
             except requests.RequestException as error:
-                if attempt < MAX_ATTEMPTS - 1:
+                if attempt < YANDEX_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 raise MarketplaceApiError(
@@ -181,11 +183,11 @@ class YandexMarketClient:
 
             # Временные ошибки повторяем; 4xx (кроме 420/429) — нет.
             if status_code == 420 or status_code == 429 or status_code >= 500:
-                if attempt < MAX_ATTEMPTS - 1:
+                if attempt < YANDEX_MAX_ATTEMPTS - 1:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 raise MarketplaceApiError(
-                    f"Яндекс Маркет не ответил после {MAX_ATTEMPTS} попыток "
+                    f"Яндекс Маркет не ответил после {YANDEX_MAX_ATTEMPTS} попыток "
                     f"(HTTP {status_code})."
                 )
 

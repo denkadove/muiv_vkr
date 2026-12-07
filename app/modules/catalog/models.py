@@ -3,11 +3,27 @@
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
-from app.constants import MARKETPLACE_TYPE_CHECK, WB_MARKETPLACE_TYPE
+from app.modules.catalog.constants import (
+    CURRENCY_RUB,
+    CURRENCY_USD,
+    DEFAULT_PRODUCT_MARKETPLACE_STATUS,
+    MARKETPLACE_TYPE_CHECK,
+    OZON_MARKETPLACE_TYPE,
+    PRICE_TYPE_004,
+    PRICE_TYPE_208,
+    PRICE_TYPE_213,
+    PRICE_TYPES,
+    WAREHOUSE_MSK,
+    WAREHOUSE_SPB_BSHO,
+    WAREHOUSE_SPB_OSH,
+    WAREHOUSE_SPB_SVH,
+    WAREHOUSE_SPB_TP,
+    WAREHOUSES,
+    WB_MARKETPLACE_TYPE,
+    YANDEX_MARKETPLACE_TYPE,
+)
 from app.extensions import db
 from app.modules.catalog.commission import calculate_fbs_commissions
-from app.modules.catalog.integrations import OZON_MARKETPLACE_TYPE
-from app.modules.catalog.integrations.yandex import YANDEX_MARKETPLACE_TYPE
 from app.modules.catalog.pricing import get_exchange_rate, rub_to_usd, usd_to_rub
 from app.modules.catalog.values import as_decimal
 
@@ -33,7 +49,7 @@ class ProductMarketplace(db.Model):
 
     product_id = db.Column(db.Integer, db.ForeignKey("products.id"), primary_key=True)
     marketplace_id = db.Column(db.Integer, db.ForeignKey("marketplaces.id"), primary_key=True)
-    status = db.Column(db.String(10), nullable=False, default="x")
+    status = db.Column(db.String(10), nullable=False, default=DEFAULT_PRODUCT_MARKETPLACE_STATUS)
 
     # Идентификатор товара в маркетплейсе (offer_id для Ozon)
     external_offer_id = db.Column(db.String(255), nullable=True, index=True)
@@ -65,6 +81,11 @@ class ProductMarketplace(db.Model):
     wb_commission_percent = db.Column(db.Numeric(10, 4), nullable=True)
     wb_updated_at = db.Column(db.DateTime, nullable=True)
     wb_error = db.Column(db.String(255), nullable=True)
+
+    # WB per-link: свои для каждого маркетплейса/магазина; заполняются только для WB.
+    wb_subject_id = db.Column(db.Integer, nullable=True)  # subjectID WB, для комиссии
+    wb_parent_id = db.Column(db.Integer, nullable=True)  # parentID WB
+    wb_chrt_id = db.Column(db.Integer, nullable=True)  # chrtId WB для этой связи
 
     product = db.relationship("Product", back_populates="marketplace_links")
     marketplace = db.relationship("Marketplace", back_populates="product_links")
@@ -100,7 +121,7 @@ class ProductMarketplace(db.Model):
             percent = as_decimal(self.wb_commission_percent)
             price = self.price_for_marketplace()
             rate = get_exchange_rate()
-            subject_id = self.product.wb_subject_id if self.product is not None else None
+            subject_id = self.wb_subject_id
             if subject_id is None or subject_id < 1:
                 return None
             rub_price = usd_to_rub(price, rate)
@@ -202,11 +223,6 @@ class Product(db.Model):
     price_wb = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0")
     # Категория товара в Яндекс.Маркете.
     yandex_category_id = db.Column(db.Integer, nullable=True)
-    # Категория/подкатегория товара в Wildberries для расчёта комиссии.
-    wb_subject_id = db.Column(db.Integer, nullable=True)
-    wb_parent_id = db.Column(db.Integer, nullable=True)
-    # Идентификатор вариации WB (chrtId), один на товар.
-    wb_chrt_id = db.Column(db.Integer, nullable=True)
     # Совместимый alias на price_ozon для нетронутого отчёта, /products, формы и сидинга.
     selling_price = db.synonym("price_ozon")
     weight = db.Column(db.Float, nullable=True)
@@ -329,7 +345,6 @@ class Marketplace(db.Model):
     """Маркетплейсы."""
 
     __tablename__ = "marketplaces"
-    # Только три типа маркетплейсов; `ВБ` нормализовано в `WB`.
     __table_args__ = (
         db.CheckConstraint(
             MARKETPLACE_TYPE_CHECK,
@@ -377,49 +392,146 @@ class Primitive(db.Model):
     # Поля из фида
     product_id = db.Column(db.Integer, nullable=True)
     url = db.Column(db.String(500), nullable=True)
-    price_208_rub = db.Column(db.Numeric(10, 2), nullable=True)
-    price_208_usd = db.Column(db.Numeric(10, 2), nullable=True)
-    price_213_rub = db.Column(db.Numeric(10, 2), nullable=True)
-    price_213_usd = db.Column(db.Numeric(10, 2), nullable=True)
-    price_004_rub = db.Column(db.Numeric(10, 2), nullable=True)
-    price_004_usd = db.Column(db.Numeric(10, 2), nullable=True)
     update_price_only = db.Column(db.Boolean, default=False)
     update_stock_only = db.Column(db.Boolean, default=False)
-    # Остатки по складам
-    remainder_ism_spb_tp_73 = db.Column(db.Integer, default=0)
-    remainder_ism_spb_tp_reserve_73 = db.Column(db.Integer, default=0)
-    remainder_msk_salarevo_278 = db.Column(db.Integer, default=0)
-    remainder_msk_salarevo_reserve_278 = db.Column(db.Integer, default=0)
-    remainder_osha_spb_tp_305 = db.Column(db.Integer, default=0)
-    remainder_osha_spb_tp_reserve_305 = db.Column(db.Integer, default=0)
-    remainder_svh_179 = db.Column(db.Integer, default=0)
-    remainder_svh_reserve_179 = db.Column(db.Integer, default=0)
-    remainder_bsho_spb_tp_2 = db.Column(db.Integer, default=0)
-    remainder_bsho_spb_tp_reserve_2 = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    stocks = db.relationship(
+        "PrimitiveStock",
+        back_populates="primitive",
+        cascade="all, delete-orphan",
+    )
+
+    prices = db.relationship(
+        "PrimitivePrice",
+        back_populates="primitive",
+        cascade="all, delete-orphan",
+    )
+
+    warehouse_prices = db.synonym("prices")
+
+    def _price_value(self, price_type_code: str, currency: str):
+        """Цена `price` по типу цены/валюте; `price_type_code`, `currency`; `None`, если нет строки."""
+        for price in self.prices:
+            if (
+                price.price_type is not None
+                and price.price_type.code == price_type_code
+                and price.currency == currency
+            ):
+                return price.price
+        return None
+
+    @property
+    def price_208_rub(self):
+        return self._price_value(PRICE_TYPE_208, CURRENCY_RUB)
+
+    @property
+    def price_208_usd(self):
+        return self._price_value(PRICE_TYPE_208, CURRENCY_USD)
+
+    @property
+    def price_213_rub(self):
+        return self._price_value(PRICE_TYPE_213, CURRENCY_RUB)
+
+    @property
+    def price_213_usd(self):
+        return self._price_value(PRICE_TYPE_213, CURRENCY_USD)
+
+    @property
+    def price_004_rub(self):
+        return self._price_value(PRICE_TYPE_004, CURRENCY_RUB)
+
+    @property
+    def price_004_usd(self):
+        return self._price_value(PRICE_TYPE_004, CURRENCY_USD)
+
+    def _stock_value(self, warehouse_code: str) -> int:
+        """Остаток `max(0, remainder - reserve)` по складу; `warehouse_code`; возвращает `int`; нет строки -> 0."""
+        for stock in self.stocks:
+            if stock.warehouse is not None and stock.warehouse.code == warehouse_code:
+                return max(0, (stock.remainder or 0) - (stock.reserve or 0))
+        return 0
 
     @property
     def stock_spb_tp(self):
         """Остаток на складе SPB TP; аргументы нет; возвращает `int`."""
-        return max(0, self.remainder_ism_spb_tp_73 - self.remainder_ism_spb_tp_reserve_73)
+        return self._stock_value(WAREHOUSE_SPB_TP)
 
     @property
     def stock_msk(self):
         """Остаток на складе МСК; аргументы нет; возвращает `int`."""
-        return max(0, self.remainder_msk_salarevo_278 - self.remainder_msk_salarevo_reserve_278)
+        return self._stock_value(WAREHOUSE_MSK)
 
     @property
     def stock_spb_osh(self):
         """Остаток на складе SPB OSH; аргументы нет; возвращает `int`."""
-        return max(0, self.remainder_osha_spb_tp_305 - self.remainder_osha_spb_tp_reserve_305)
+        return self._stock_value(WAREHOUSE_SPB_OSH)
 
     @property
     def stock_spb_svh(self):
         """Остаток на складе SPB SVH; аргументы нет; возвращает `int`."""
-        return max(0, self.remainder_svh_179 - self.remainder_svh_reserve_179)
+        return self._stock_value(WAREHOUSE_SPB_SVH)
 
     @property
     def stock_spb_bsho(self):
         """Остаток на складе SPB BSHO; аргументы нет; возвращает `int`."""
-        return max(0, self.remainder_bsho_spb_tp_2 - self.remainder_bsho_spb_tp_reserve_2)
+        return self._stock_value(WAREHOUSE_SPB_BSHO)
+
+
+class Warehouse(db.Model):
+    """Склад остатков."""
+
+    __tablename__ = "warehouses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(50), unique=True, nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+
+    stocks = db.relationship("PrimitiveStock", back_populates="warehouse", cascade="all, delete-orphan")
+
+
+class PriceType(db.Model):
+    """Тип цены примитива: розничная / скидочная / входная."""
+
+    __tablename__ = "price_types"
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(50), unique=True, nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+
+    values = db.relationship("PrimitivePrice", back_populates="price_type", cascade="all, delete-orphan")
+
+
+class PrimitivePrice(db.Model):
+    """Складская цена примитива; примитив × тип цены × валюта."""
+
+    __tablename__ = "primitive_prices"
+
+    __table_args__ = (
+        db.CheckConstraint("currency IN ('RUB', 'USD')", name="ck_primitive_prices_currency"),
+    )
+
+    primitive_id = db.Column(db.Integer, db.ForeignKey("primitives.id"), primary_key=True)
+    price_type_id = db.Column(db.Integer, db.ForeignKey("price_types.id"), primary_key=True)
+    currency = db.Column(db.String(3), primary_key=True)
+    price = db.Column(db.Numeric(10, 2), nullable=False, default=0, server_default=db.text("0"))
+
+    primitive = db.relationship("Primitive", back_populates="prices")
+    price_type = db.relationship("PriceType", back_populates="values")
+
+
+class PrimitiveStock(db.Model):
+    """Остаток примитива на складе; строка = примитив × склад."""
+
+    __tablename__ = "primitive_stock"
+
+    primitive_id = db.Column(db.Integer, db.ForeignKey("primitives.id"), primary_key=True)
+    warehouse_id = db.Column(db.Integer, db.ForeignKey("warehouses.id"), primary_key=True)
+    remainder = db.Column(db.Integer, nullable=False, default=0, server_default=db.text("0"))
+    reserve = db.Column(db.Integer, nullable=False, default=0, server_default=db.text("0"))
+
+    primitive = db.relationship("Primitive", back_populates="stocks")
+    warehouse = db.relationship("Warehouse", back_populates="stocks")

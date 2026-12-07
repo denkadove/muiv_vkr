@@ -2,21 +2,8 @@
 
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.modules.catalog.constants import CENT, FBS_MAX_FIELDS, FBS_MIN_FIELDS
 from app.modules.catalog.values import as_decimal
-
-CENT = Decimal("0.01")
-
-# Фиксированные суммы из ответа /v5/product/info/prices, ₽.
-FBS_MIN_FIELDS = (
-    "fbs_first_mile_min_amount",
-    "fbs_direct_flow_trans_min_amount",
-    "fbs_deliv_to_customer_amount",
-)
-FBS_MAX_FIELDS = (
-    "fbs_first_mile_max_amount",
-    "fbs_direct_flow_trans_max_amount",
-    "fbs_deliv_to_customer_amount",
-)
 
 
 def _sum_commissions(ozon_data: dict | None, fields: tuple[str, ...]) -> Decimal | None:

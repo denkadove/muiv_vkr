@@ -4,10 +4,9 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from flask import g
 
+from app.modules.catalog.constants import CENT, EXCHANGE_RATE_SETTING
 from app.modules.settings.services import get_float_setting
 
-CENT = Decimal("0.01")
-EXCHANGE_RATE_SETTING = "dollar_exchange_rate"
 
 
 def get_exchange_rate() -> Decimal | None:

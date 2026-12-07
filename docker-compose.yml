@@ -11,8 +11,6 @@ services:
       - postgres
       - -c
       - timezone=UTC
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,5 +22,43 @@ services:
       retries: 12
       start_period: 5s
 
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    environment:
+      FLASK_APP: app.py
+      SQLALCHEMY_DATABASE_URI: >-
+        postgresql+psycopg://${POSTGRES_USER:-muiv}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-muiv}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      MARKETPLACE_FERNET_KEY: ${MARKETPLACE_FERNET_KEY:?set MARKETPLACE_FERNET_KEY in .env}
+      MAIL_SERVER: ${MAIL_SERVER:-localhost}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_DEFAULT_SENDER: ${MAIL_DEFAULT_SENDER:-noreply@example.com}
+      MAIL_USE_TLS: ${MAIL_USE_TLS:-false}
+      MAIL_USE_SSL: ${MAIL_USE_SSL:-false}
+    volumes:
+      - instance_data:/app/instance
+      - uploads_data:/app/app/static/uploads
+      - logs_data:/app/logs
+
+  adminer:
+    image: adminer:4.8.1
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+
 volumes:
   postgres_data:
+  instance_data:
+  uploads_data:
+  logs_data:

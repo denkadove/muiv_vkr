@@ -3,8 +3,7 @@ __pycache__/
 *.pyc
 .env
 instance/
-migrations/*
-/migrations/*
+migrations/
 .idea/
 PLAN.md
 *.plan

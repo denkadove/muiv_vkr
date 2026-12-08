@@ -9,13 +9,36 @@ APP_NAME: Final[str] = "Консоль менеджера"
 
 # Группы пользователей.
 ADMIN_GROUP_ID: Final[int] = 1
-USER_GROUP_ID: Final[int] = 2
-MANAGER_GROUP_ID: Final[int] = 3
+MANAGER_GROUP_ID: Final[int] = 2
+EDITOR_GROUP_ID: Final[int] = 3
+USER_GROUP_ID: Final[int] = 4
+
 GROUP_CHOICES: list[tuple[int, str]] = [
     (ADMIN_GROUP_ID, "Администратор"),
     (MANAGER_GROUP_ID, "Менеджер"),
+    (EDITOR_GROUP_ID, "Редактор"),
     (USER_GROUP_ID, "Пользователь"),
 ]
+
+# PostgreSQL roles и external schemas по группам.
+PUBLIC_DB_ROLE: Final[str] = "app_public"
+PUBLIC_EXTERNAL_SCHEMA: Final[str] = "ext_public"
+
+GROUP_DB_ROLES: Final[dict[int, str]] = {
+    ADMIN_GROUP_ID: "app_db_admin",
+    MANAGER_GROUP_ID: "app_manager",
+    EDITOR_GROUP_ID: "app_editor",
+    USER_GROUP_ID: "app_user",
+}
+
+GROUP_EXTERNAL_SCHEMAS: Final[dict[int, str]] = {
+    ADMIN_GROUP_ID: "ext_db_admin",
+    MANAGER_GROUP_ID: "ext_manager",
+    EDITOR_GROUP_ID: "ext_editor",
+    USER_GROUP_ID: "ext_user",
+}
+
+DB_IDENTIFIER_PATTERN: Final[str] = r"[a-z][a-z0-9_]*"
 
 # Категории по умолчанию.
 DEFAULT_CATEGORY_NAME: Final[str] = "Без категории"

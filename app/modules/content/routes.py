@@ -1,12 +1,12 @@
-"""Маршруты расширения «Контент» (только админ): материалы и категории контента."""
+"""Маршруты расширения «Контент» (администратор/редактор): материалы и категории контента."""
 
 import re
 
 from flask import flash, redirect, render_template, request, url_for
 
 from app.extensions import db
-from app.constants import DEFAULT_CATEGORY_NAME
-from app.modules.auth.decorators import admin_required
+from app.constants import ADMIN_GROUP_ID, DEFAULT_CATEGORY_NAME, EDITOR_GROUP_ID
+from app.modules.auth.decorators import role_required
 from app.modules.content import content_bp
 from app.modules.content.forms import ContentCategoryForm, ContentMaterialForm
 from app.modules.content.models import ContentCategory, ContentMaterial
@@ -62,9 +62,9 @@ def _apply_unique_slug(material: ContentMaterial, raw_slug: str) -> None:
 # --- Материалы ---
 
 @content_bp.route("/materials")
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def materials_list():
-    """Список материалов; пагинация; только админ."""
+    """Список материалов; пагинация; администратор/редактор."""
     page = request.args.get("page", 1, type=int)
     per_page = 20
     q = request.args.get("q", "").strip()
@@ -94,9 +94,9 @@ def materials_list():
 
 
 @content_bp.route("/materials/create", methods=["GET", "POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def material_create():
-    """Создание материала; только админ."""
+    """Создание материала; администратор/редактор."""
     form = ContentMaterialForm()
     form.category_id.choices = _category_choices()
     if form.validate_on_submit():
@@ -117,9 +117,9 @@ def material_create():
 
 
 @content_bp.route("/materials/<int:material_id>/edit", methods=["GET", "POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def material_edit(material_id: int):
-    """Редактирование материала; `material_id: int`; только админ."""
+    """Редактирование материала; `material_id: int`; администратор/редактор."""
     material = db.session.get(ContentMaterial, material_id)
     if material is None:
         flash("Материал не найден.", "error")
@@ -143,9 +143,9 @@ def material_edit(material_id: int):
 
 
 @content_bp.route("/materials/<int:material_id>/delete", methods=["POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def material_delete(material_id: int):
-    """Мягкое удаление материала (active=False); `material_id: int`; только админ."""
+    """Мягкое удаление материала (active=False); `material_id: int`; администратор/редактор."""
     material = db.session.get(ContentMaterial, material_id)
     if material is None:
         flash("Материал не найден.", "error")
@@ -159,9 +159,9 @@ def material_delete(material_id: int):
 # --- Категории контента ---
 
 @content_bp.route("/categories")
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def categories_list():
-    """Список категорий контента; пагинация + поиск + статус; только админ."""
+    """Список категорий контента; пагинация + поиск + статус; администратор/редактор."""
     page = request.args.get("page", 1, type=int)
     per_page = 20
     q = request.args.get("q", "").strip()
@@ -180,9 +180,9 @@ def categories_list():
 
 
 @content_bp.route("/categories/create", methods=["GET", "POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def category_create():
-    """Создание категории контента; только админ."""
+    """Создание категории контента; администратор/редактор."""
     form = ContentCategoryForm()
     form.parent_id.choices = _category_choices(empty_label="Без родителя")
     if form.validate_on_submit():
@@ -200,9 +200,9 @@ def category_create():
 
 
 @content_bp.route("/categories/<int:category_id>/edit", methods=["GET", "POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def category_edit(category_id: int):
-    """Редактирование категории контента; `category_id: int`; только админ."""
+    """Редактирование категории контента; `category_id: int`; администратор/редактор."""
     category = db.session.get(ContentCategory, category_id)
     if category is None:
         flash("Категория не найдена.", "error")
@@ -231,9 +231,9 @@ def category_edit(category_id: int):
 
 
 @content_bp.route("/categories/<int:category_id>/delete", methods=["POST"])
-@admin_required
+@role_required(ADMIN_GROUP_ID, EDITOR_GROUP_ID)
 def category_delete(category_id: int):
-    """Удаляет категорию контента; дети и материалы остаются без категории/родителя (SET NULL); `category_id: int`; только админ."""
+    """Удаляет категорию контента; дети и материалы остаются без категории/родителя (SET NULL); `category_id: int`; администратор/редактор."""
     category = db.session.get(ContentCategory, category_id)
     if category is None:
         flash("Категория не найдена.", "error")

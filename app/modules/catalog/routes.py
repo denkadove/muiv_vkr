@@ -544,7 +544,7 @@ def _marketplace_tab(tab: str, marketplace_type: str | None) -> str:
 
 
 @catalog_bp.route("/marketplaces")
-@admin_required
+@manager_required
 def marketplaces_list() -> str:
     """Выводит список магазинов; аргументы нет; возвращает `str`."""
     page = request.args.get("page", 1, type=int)
@@ -553,7 +553,7 @@ def marketplaces_list() -> str:
 
 
 @catalog_bp.route("/marketplaces/create", methods=["GET", "POST"])
-@admin_required
+@manager_required
 def marketplace_create() -> Response | str:
     """Создаёт магазин; аргументы нет; возвращает `Response | str`."""
     form = MarketplaceForm()
@@ -573,7 +573,7 @@ def marketplace_create() -> Response | str:
 
 
 @catalog_bp.route("/marketplaces/<int:marketplace_id>/edit", methods=["GET", "POST"])
-@admin_required
+@manager_required
 def marketplace_edit(marketplace_id: int) -> Response | str:
     """Редактирует магазин; `marketplace_id: int`; возвращает `Response | str`."""
     marketplace: Marketplace | None = db.session.get(Marketplace, marketplace_id)
@@ -601,7 +601,7 @@ def marketplace_edit(marketplace_id: int) -> Response | str:
 
 
 @catalog_bp.route("/marketplaces/<int:marketplace_id>/delete", methods=["POST"])
-@admin_required
+@manager_required
 def marketplace_delete(marketplace_id: int) -> Response:
     """Удаляет магазин; `marketplace_id: int`; возвращает `Response`."""
     try:

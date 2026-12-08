@@ -5,8 +5,10 @@
         <summary class="admin-menu-title">{{ section.title }}</summary>
         <ul class="admin-menu-list">
             {% for item in section.items %}
-            {% set admin_only = item.endpoint in ('admin.users_list', 'admin.groups_list', 'catalog.marketplaces_list', 'feedback_admin.feedback_list', 'content.materials_list', 'content.categories_list') %}
-            {% if not admin_only or is_admin or (item.endpoint == 'settings.settings_edit' and is_manager) %}
+            {% set admin_only = item.endpoint in ('admin.users_list', 'admin.groups_list', 'feedback_admin.feedback_list', 'settings.settings_edit') %}
+            {% set manager_only = item.endpoint in ('catalog.products_list', 'catalog.product_create', 'catalog.product_edit', 'catalog.categories_list', 'catalog.category_create', 'catalog.category_edit', 'catalog.primitives_list', 'catalog.primitive_create', 'catalog.primitive_edit', 'catalog.marketplaces_list', 'catalog.marketplace_create', 'catalog.marketplace_edit', 'reports.reports_list', 'reports.report_create', 'reports.report_download', 'reports.report_delete') %}
+            {% set editor_only = item.endpoint in ('content.materials_list', 'content.material_create', 'content.material_edit', 'content.material_delete', 'content.categories_list', 'content.category_create', 'content.category_edit', 'content.category_delete') %}
+            {% if is_admin or (not admin_only and not manager_only and not editor_only) or (manager_only and is_manager) or (editor_only and is_editor) %}
             {% set is_active = request.endpoint in item.active_endpoints %}
             <li>
                 <a class="admin-menu-link{{ ' is-active' if is_active else '' }}" {% if is_active %}aria-current="page"{% endif %} href="{{ url_for(item.endpoint) }}">{{ item.title }}</a>

@@ -2,9 +2,12 @@
 
 import importlib
 
-from flask import Flask, session
+from flask import Flask, g, session
+from flask_login import current_user
+from sqlalchemy import text
 
 from app.constants import APP_NAME
+from app.database_access import db_role_for_group, external_schema_for_group
 from app.extensions import bcrypt, csrf, db, login_manager, mail, migrate
 from app.registry import ADMIN_EXTENSIONS, get_admin_menu
 
@@ -24,6 +27,42 @@ def create_app() -> Flask:
     mail.init_app(app)
     migrate.init_app(app, db)
 
+    app.before_request(login_manager._load_user)
+
+    @app.before_request
+    def set_db_access() -> None:
+        """Настраивает PostgreSQL role и external schema текущей группы."""
+        g.db_access_configured = True
+        group_id: int | None = None
+        if current_user.is_authenticated:
+            group_id = current_user.group_id
+
+        role_name = db_role_for_group(group_id)
+        schema_name = external_schema_for_group(group_id)
+
+        db.session.execute(text(f'SET SESSION ROLE "{role_name}"'))
+        db.session.execute(
+            text("SELECT set_config('search_path', :value, false)"),
+            {"value": schema_name + ",pg_catalog"},
+        )
+
+    @app.teardown_appcontext
+    def reset_db_access(error: BaseException | None) -> None:
+        """Сбрасывает DB role и search_path перед возвратом connection в pool."""
+        if not (getattr(g, "db_access_configured", False) or db.session().in_transaction()):
+            db.session.remove()
+            return
+
+        try:
+            db.session.rollback()
+            db.session.execute(text("RESET ROLE"))
+            db.session.execute(text("RESET search_path"))
+        except Exception:
+            db.session().invalidate()
+            raise
+        finally:
+            db.session.remove()
+
     from app.modules.auth import auth_bp
     from app.modules.feedback import feedback_bp
     from app.modules.main import main_bp
@@ -32,7 +71,11 @@ def create_app() -> Flask:
     login_manager.login_message = "Войдите, чтобы получить доступ к этой странице."
     login_manager.login_message_category = "error"
 
-    from app.modules.settings.constants import ADMIN_GROUP_ID, MANAGER_GROUP_ID
+    from app.modules.settings.constants import (
+        ADMIN_GROUP_ID,
+        EDITOR_GROUP_ID,
+        MANAGER_GROUP_ID,
+    )
     from app.modules.auth.models import User
 
     app.register_blueprint(auth_bp)
@@ -52,23 +95,30 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_admin_group_id() -> dict[str, int]:
-        """Передаёт ID админской и менеджерской групп; аргументы нет; возвращает `dict[str, int]`."""
+        """Передаёт ID админской, менеджерской и редакторской групп; аргументы нет; возвращает `dict[str, int]`."""
         return {
             "ADMIN_GROUP_ID": ADMIN_GROUP_ID,
+            "EDITOR_GROUP_ID": EDITOR_GROUP_ID,
             "MANAGER_GROUP_ID": MANAGER_GROUP_ID,
         }
 
     @app.context_processor
     def inject_user_role() -> dict:
-        """Передаёт флаги `is_admin`/`is_manager`; аргументы нет; возвращает `dict`."""
+        """Передаёт флаги `is_admin`/`is_manager`/`is_editor`; аргументы нет; возвращает `dict`."""
         from flask_login import current_user
 
         is_admin = False
+        is_editor = False
         is_manager = False
         if current_user.is_authenticated:
             is_admin = current_user.group_id == ADMIN_GROUP_ID
+            is_editor = current_user.group_id == EDITOR_GROUP_ID
             is_manager = current_user.group_id == MANAGER_GROUP_ID
-        return {"is_admin": is_admin, "is_manager": is_manager}
+        return {
+            "is_admin": is_admin,
+            "is_editor": is_editor,
+            "is_manager": is_manager,
+        }
 
     @app.context_processor
     def inject_admin_menu() -> dict:

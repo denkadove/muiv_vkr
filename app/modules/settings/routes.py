@@ -9,7 +9,7 @@ from app.constants import (
     SETTING_FEED_URL,
     SETTING_INFO_CATEGORY,
 )
-from app.modules.auth.decorators import admin_required, manager_required
+from app.modules.auth.decorators import admin_required
 from app.modules.settings.constants import ADMIN_GROUP_ID
 from app.modules.settings import settings_bp
 from app.modules.settings.forms import SettingsForm
@@ -21,7 +21,7 @@ from app.modules.settings.services import (
 
 
 @settings_bp.route("/", methods=["GET", "POST"])
-@manager_required
+@admin_required
 def settings_edit():
     """Редактирует настройки; аргументы нет; возвращает `Response | str`."""
     form = SettingsForm()

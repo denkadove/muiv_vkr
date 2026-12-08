@@ -39,6 +39,7 @@ def register_routes(app: Flask) -> None:
     @app.errorhandler(500)
     def internal_server_error(error: Exception) -> tuple[str, int]:
         """Отдаёт страницу 500; `error: Exception`; возвращает `tuple[str, int]`."""
+        db.session.rollback()
         return render_template("500.html"), 500
 
     @app.route("/")
@@ -105,7 +106,14 @@ def register_routes(app: Flask) -> None:
         if user is None:
             flash("Пользователь не найден.", "error")
             return redirect(url_for("index"))
-        can_edit = (user_id == current_user.id) or (current_user.group_id == ADMIN_GROUP_ID)
+
+        is_admin = current_user.group_id == ADMIN_GROUP_ID
+        is_self = user_id == current_user.id
+        if not (is_admin or is_self):
+            flash("Недостаточно прав.", "error")
+            return redirect(url_for("index"))
+
+        can_edit = is_admin or is_self
         return render_template("profile_view.html", user=user, can_edit=can_edit)
 
     @app.route("/profile/<int:user_id>/edit", methods=["GET", "POST"])

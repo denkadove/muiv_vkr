@@ -19,7 +19,7 @@ def _get_object_name(section: str, obj_id: int) -> str:
             if obj is not None:
                 return getattr(obj, meta.name_field) or f"#{obj_id}"
         except Exception:
-            pass
+            db.session.rollback()
     return f"#{obj_id}"
 
 

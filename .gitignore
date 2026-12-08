@@ -4,6 +4,7 @@ __pycache__/
 .env
 instance/
 migrations/
+backups/
 .idea/
 PLAN.md
 *.plan

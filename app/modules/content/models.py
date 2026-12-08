@@ -31,13 +31,16 @@ class ContentMaterial(db.Model):
     """Материал контента."""
 
     __tablename__ = "content_materials"
+    __table_args__ = (
+        db.Index("ix_content_materials_active_created_at", "active", "created_at"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(255), nullable=False)
     slug = db.Column(db.String(255), nullable=True, unique=True)
     body = db.Column(db.Text, nullable=True)
     author = db.Column(db.String(255), nullable=True)
-    category_id = db.Column(db.Integer, db.ForeignKey("content_categories.id"), nullable=True)
+    category_id = db.Column(db.Integer, db.ForeignKey("content_categories.id"), nullable=True, index=True)
     active = db.Column(db.Boolean, default=True)
     # UTC
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))

@@ -47,6 +47,13 @@ class ProductMarketplace(db.Model):
     """Связь товара и маркетплейса: статус, артикул и данные из API Ozon."""
 
     __tablename__ = "product_marketplaces"
+    __table_args__ = (
+        db.Index(
+            "ix_product_marketplaces_marketplace_id_status",
+            "marketplace_id",
+            "status",
+        ),
+    )
 
     product_id = db.Column(db.Integer, db.ForeignKey("products.id"), primary_key=True)
     marketplace_id = db.Column(db.Integer, db.ForeignKey("marketplaces.id"), primary_key=True)
@@ -206,6 +213,7 @@ product_primitives = db.Table(
     db.Column("product_id", db.Integer, db.ForeignKey("products.id"), primary_key=True),
     db.Column("primitive_id", db.Integer, db.ForeignKey("primitives.id"), primary_key=True),
     db.Column("quantity", db.Integer, nullable=False, default=1),
+    db.Index("ix_product_primitives_primitive_id_product_id", "primitive_id", "product_id"),
 )
 
 
@@ -237,7 +245,7 @@ class Product(db.Model):
     video_url = db.Column(db.String(500), nullable=True)
     description = db.Column(db.Text)
     active = db.Column(db.Boolean, default=True)
-    category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False, index=True)
     marketplace_links = db.relationship("ProductMarketplace", back_populates="product", cascade="all, delete-orphan")
     primitives = db.relationship(
         "Primitive",
@@ -334,7 +342,7 @@ class ProductImage(db.Model):
     __tablename__ = "product_images"
 
     id = db.Column(db.Integer, primary_key=True)
-    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False, index=True)
     filename = db.Column(db.String(255), nullable=False)
     is_main = db.Column(db.Boolean, default=False)
     sort_order = db.Column(db.Integer, default=0)

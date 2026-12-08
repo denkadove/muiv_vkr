@@ -9,6 +9,9 @@ class Feedback(db.Model):
     """Обращение пользователя (вопрос, предложение, ошибка)."""
 
     __tablename__ = "feedback"
+    __table_args__ = (
+        db.Index("ix_feedback_active_created_at", "active", "created_at"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(255), nullable=False)

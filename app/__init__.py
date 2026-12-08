@@ -6,12 +6,62 @@ from flask import Flask, g, session
 from flask_login import current_user
 from sqlalchemy import text
 
-from app.constants import APP_NAME
+from app.constants import ADMIN_GROUP_ID, APP_NAME
 from app.database_access import db_role_for_group, external_schema_for_group
 from app.extensions import bcrypt, csrf, db, login_manager, mail, migrate
+from app.modules.content.seeds import seed_initial_content
 from app.registry import ADMIN_EXTENSIONS, get_admin_menu
 
 # Общие экземпляры расширений, привязываются к приложению в create_app
+
+
+def _seed_content_if_ready(app: Flask) -> None:
+    """Добавляет начальный контент при готовой schema; app; None; пропускает неподготовленную БД."""
+    role_name = db_role_for_group(ADMIN_GROUP_ID)
+    schema_name = external_schema_for_group(ADMIN_GROUP_ID)
+
+    with app.app_context():
+        session = db.session()
+        session.rollback()
+
+        tables_ready = bool(
+            session.execute(
+                text(
+                    "SELECT "
+                    "to_regclass('public.content_categories') IS NOT NULL "
+                    "AND to_regclass('public.content_materials') IS NOT NULL "
+                    "AND to_regclass('public.user_groups') IS NOT NULL"
+                )
+            ).scalar_one()
+        )
+        if not tables_ready:
+            session.rollback()
+            return
+
+        role_ready = bool(
+            session.execute(
+                text(
+                    "SELECT CASE "
+                    "WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role_name) "
+                    "THEN pg_has_role(current_user, :role_name, 'MEMBER') "
+                    "ELSE false END"
+                ),
+                {"role_name": role_name},
+            ).scalar_one()
+        )
+        if not role_ready:
+            session.rollback()
+            return
+
+        session.rollback()
+        session.execute(text(f'SET SESSION ROLE "{role_name}"'))
+        session.execute(
+            text("SELECT set_config('search_path', :value, false)"),
+            {"value": schema_name + ",pg_catalog"},
+        )
+        seed_initial_content(session)
+        session.commit()
+        g.db_access_configured = True
 
 
 def create_app() -> Flask:
@@ -154,5 +204,7 @@ def create_app() -> Flask:
             "usd_to_rub": usd_to_rub,
             "rub_to_usd": rub_to_usd,
         }
+
+    _seed_content_if_ready(app)
 
     return app
